@@ -1,0 +1,45 @@
+name: Daily pilot forecasts
+
+# Records the day's forecasts to the private pilot data repo and scores matured
+# ones. Needs repository secrets NEXUS_DATA_REPO (owner/name of a PRIVATE repo)
+# and NEXUS_DATA_TOKEN (fine-grained token, Contents read/write on that repo).
+# If the job fails, GitHub emails the repository owner.
+
+on:
+  schedule:
+    # Two runs a day; the script records only from the one inside the CME daily
+    # break (17:00-18:00 New York), whichever applies under US daylight saving.
+    - cron: "17 21 * * 1-5"
+    - cron: "17 22 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: pip
+    - name: Install dependencies
+      run: pip install -r requirements.txt
+    - name: Check secrets
+      env:
+        NEXUS_DATA_REPO: ${{ secrets.NEXUS_DATA_REPO }}
+        NEXUS_DATA_TOKEN: ${{ secrets.NEXUS_DATA_TOKEN }}
+      run: |
+        if [ -z "$NEXUS_DATA_REPO" ] || [ -z "$NEXUS_DATA_TOKEN" ]; then
+          echo "::warning::Pilot store not configured: set NEXUS_DATA_REPO and NEXUS_DATA_TOKEN secrets (docs/PILOT.md). Skipping."
+          echo "SKIP=1" >> "$GITHUB_ENV"
+        fi
+    - name: Record and score forecasts
+      if: env.SKIP != '1'
+      env:
+        NEXUS_DATA_REPO: ${{ secrets.NEXUS_DATA_REPO }}
+        NEXUS_DATA_TOKEN: ${{ secrets.NEXUS_DATA_TOKEN }}
+      run: python scripts/daily_run.py ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}

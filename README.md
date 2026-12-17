@@ -32,6 +32,7 @@ The **Nexus Equity Terminal** combines LLM-generated equity research, determinis
 - 🥇 **Gold & silver forecasting desk:** probabilistic 1-day to 1-month forecasts for COMEX gold and silver with calibrated 50/80/90% ranges and P(higher), using the US dollar index, 10Y yield, VIX, S&P 500 and the gold/silver ratio as drivers.
 - 📈 **Backtest-gated forecasts for any ticker:** every forecast comes with a walk-forward backtest against random-walk baselines. The model is only used when it beats them with statistical significance in two separate test windows; otherwise the terminal says so and shows a calibrated baseline range.
 - 💵 **DCF modeller:** 3–10 year projections, terminal value, a 1,000-trial Monte Carlo over WACC and growth, and a WACC × growth sensitivity matrix.
+- 🧪 **Private pilot mode:** personal access codes, a live forecast track record (recorded before the outcome, scored after), in-app feedback and a system-status panel. Data goes to a private repository. See the [Pilot Guide](docs/PILOT.md).
 - ⏱️ **Fast research loop:** a full company brief with valuation seeds is generated in under a minute; a 50-company demo dataset loads instantly without an API key.
 
 ### Current backtest results (gold & silver)
@@ -148,8 +149,11 @@ eq-analytics-terminal/
 │   ├── features.py                 #   Causal feature engineering
 │   ├── engine.py                   #   Walk-forward backtest, edge gate, conformal ranges
 │   └── plots.py                    #   Plotly fan, backtest and ratio charts
+├── pilot/                          # Private pilot: access codes, store, forecast ledger, UI
 ├── scripts/backtest.py             # Command-line backtest report
-├── tests/test_forecasting.py       # Offline tests (look-ahead, calibration, edge detection)
+├── scripts/daily_run.py            # Daily job: record forecasts, score matured ones
+├── scripts/make_access_code.py     # Generate pilot access codes
+├── tests/                          # Offline tests (forecasting, India, pilot)
 ├── demo_profiles.json              # 50 pre-computed company briefs for demo mode
 ├── requirements.txt                # Runtime dependencies (bounded versions)
 ├── requirements-dev.txt            # + pytest, flake8
@@ -163,6 +167,7 @@ eq-analytics-terminal/
 
 | Guide | Description |
 | :--- | :--- |
+| [🧪 Pilot Guide](docs/PILOT.md) | Running a private pilot: access codes, track record, feedback |
 | [📖 Setup Guide](docs/SETUP.md) | Local installation, tests and Streamlit Cloud deployment |
 | [🏗️ Architecture](docs/ARCHITECTURE.md) | Data flow, LLM pipeline and forecasting engine |
 | [🔬 Methodology](docs/METHODOLOGY.md) | Forecast validation, conformal ranges, DCF and Monte Carlo |

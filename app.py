@@ -1,6 +1,6 @@
 import streamlit as st
 import plotly.graph_objects as go
-import json, os, re, time
+import json, logging, os, re, time
 import pandas as pd
 import numpy as np
 import sqlite3
@@ -12,6 +12,10 @@ from fpdf import FPDF
 from forecasting import ASSETS, INDIA_ASSETS, DataUnavailable, equity_spec, fetch_history, load_asset, run_forecast
 from forecasting.plots import backtest_chart, fan_chart, ratio_chart
 from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
+from pilot import ui as pilot_ui
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('nexus.app')
 
 # Polyfill for st.html in older Streamlit versions
 # Strips ALL leading whitespace per line to prevent markdown code-block rendering
@@ -248,6 +252,10 @@ st.html('''
     <div class="nav-status">SYSTEM ONLINE</div>
 </div>
 '''  )
+
+# Private pilot: require a personal access code when [access] secrets are configured.
+PILOT_USER = pilot_ui.require_access()
+pilot_ui.render_user_bar(PILOT_USER)
 
 # ─────────────────────────────────────────────
 # ENVIRONMENT & STATE
@@ -800,7 +808,7 @@ def fetch_live_data(ticker):
                         m = re.search(r'>EV/EBITDA.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
                         if m: ev_ebitda = m.group(1)
             except Exception as e:
-                print(f"Finviz Scraper Failed: {e}")
+                log.warning("Finviz fallback failed for %s: %s", ticker, e)
                 pass
         
         # Quaternary Fallback: yfinance library (handles Yahoo auth automatically, works for ALL tickers)
@@ -828,7 +836,7 @@ def fetch_live_data(ticker):
                             v = yinfo.get('enterpriseToEbitda')
                             if v: ev_ebitda = v
             except Exception as e:
-                print(f"yfinance Fallback Failed: {e}")
+                log.warning("yfinance fallback failed for %s: %s", ticker, e)
                 pass
                 
         return {
@@ -914,8 +922,15 @@ def render_forecast_panel(spec, key, color='#fbbf24'):
         f' · source: {src_name}<br>{res.verdict}</div>'
     )
     st.plotly_chart(fan_chart(res, color=color), width="stretch", key=f"fan_{key}_{horizon}")
+    age_days = (pd.Timestamp.now().normalize() - res.as_of.normalize()).days
+    if age_days > 4:
+        st.warning(f"Latest price data is from {res.as_of:%d %b %Y} ({age_days} days old). Yahoo Finance may be "
+                   "delayed or blocking requests; treat this forecast as stale.")
     for note in res.notes:
         st.caption(note)
+    tr_note = pilot_ui.track_record_caption(spec.key, horizon)
+    if tr_note:
+        st.caption(tr_note)
 
     with st.expander("📊 Backtest scorecard (out-of-sample)", expanded=False):
         if m.get("n_eval", 0) < 60:
@@ -1268,11 +1283,13 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
     
 
 
-    if st.button("🗑️ Clear Database & Reset Workflow"):
+    # Wipes the shared company database for every user, so admins only in pilot mode.
+    if pilot_ui.is_admin(PILOT_USER) and st.button("🗑️ Clear Database & Reset Workflow"):
         with sqlite3.connect(DB_PATH) as conn:
             conn.cursor().execute("DELETE FROM companies")
             conn.commit()
         st.session_state.clear()
+        st.session_state.pilot_user = PILOT_USER    # stay signed in
         st.cache_data.clear()
         st.rerun()
 
@@ -1879,6 +1896,7 @@ with tabs[5]:
         metal = st.radio("Metal", ["Gold", "Silver"], horizontal=True, key="metal_pick")
         spec = ASSETS[metal.lower()]
         render_forecast_panel(spec, key=f"metal_{spec.key}", color='#fbbf24' if metal == "Gold" else '#cbd5e1')
+        pilot_ui.render_track_record({"gold", "silver"})
         with st.expander("Gold / silver ratio (5 years)"):
             st.plotly_chart(ratio_chart(g_px, s_px), width="stretch", key="gs_ratio")
             st.caption("Ounces of silver needed to buy one ounce of gold. Its 1-year z-score is one of the model's features.")
@@ -1934,8 +1952,16 @@ with tabs[6]:
         _pick = st.radio("Asset", list(_india_choices), horizontal=True, key="india_pick")
         _k, _col = _india_choices[_pick]
         render_forecast_panel(INDIA_ASSETS[_k], key=f"in_{_k}", color=_col)
+        pilot_ui.render_track_record(set(INDIA_ASSETS))
         if _k in ("gold_inr", "silver_inr"):
             st.caption(
                 "Rupee metal prices are COMEX futures converted at USD/INR (international parity). Indian retail and MCX "
                 "prices are higher by import duty and 3% GST, so compare percentage moves rather than levels."
             )
+
+
+# --- FOOTER: pilot feedback and system status ---
+st.divider()
+if pilot_ui.pilot_mode():
+    pilot_ui.render_feedback(PILOT_USER)
+pilot_ui.render_status()

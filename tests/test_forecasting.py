@@ -112,3 +112,56 @@ def test_clean_series_removes_bad_ticks():
 def test_short_history_raises():
     with pytest.raises(ValueError):
         run_forecast(SPEC, horizon=1, panel=_panel(_random_walk(3, n=900)))
+
+
+# ── India support ────────────────────────────────────────────────────────────
+def test_lagged_driver_uses_only_prior_days():
+    from forecasting.data import _align
+
+    idx = pd.bdate_range("2024-01-01", periods=6)
+    us = pd.Series([10.0, 11, 12, 13, 14, 15], index=idx)
+    same = _align(us, idx)
+    lagged = _align(us, idx, lag=True)
+    assert same.iloc[3] == 13
+    assert lagged.iloc[3] == 12          # value from the previous day only
+    assert np.isnan(lagged.iloc[0])
+
+
+def test_inr_conversion_and_india_lag():
+    from forecasting.assets import INDIA_ASSETS
+    from forecasting.data import load_asset
+
+    idx = pd.bdate_range("2024-01-01", periods=40)
+    fake = {
+        "GC=F": pd.Series(2000.0, index=idx), "INR=X": pd.Series(80.0, index=idx),
+        "SI=F": pd.Series(25.0, index=idx), "DX-Y.NYB": pd.Series(100.0, index=idx),
+        "^TNX": pd.Series(4.0, index=idx), "^VIX": pd.Series(15.0, index=idx),
+        "^GSPC": pd.Series(np.arange(40.0) + 4000, index=idx), "^NSEI": pd.Series(np.arange(40.0) + 20000, index=idx),
+        "^INDIAVIX": pd.Series(14.0, index=idx),
+    }
+    panel = load_asset(INDIA_ASSETS["gold_inr"], fetch=lambda sym: fake[sym])
+    assert panel["target"].iloc[-1] == pytest.approx(2000 * 80 * 10 / 31.1034768)
+    nifty = load_asset(INDIA_ASSETS["nifty"], fetch=lambda sym: fake[sym])
+    # S&P 500 closes after NSE: day t must see the previous US close.
+    assert nifty["drivers"]["spx"].iloc[5] == fake["^GSPC"].iloc[4]
+    assert nifty["drivers"]["indiavix"].iloc[5] == 14.0
+
+
+def test_equity_spec_detects_indian_listings():
+    from forecasting import equity_spec
+
+    assert equity_spec("RELIANCE.NS").currency == "INR"
+    assert equity_spec("RELIANCE.NS").session == "india"
+    assert "nifty" in equity_spec("TCS.BO").drivers
+    assert equity_spec("AAPL").currency == "USD"
+
+
+def test_currency_formatting():
+    from formatting import fmt_money_m, fmt_price
+
+    assert fmt_price(110160.52, "INR") == "₹1,10,161"
+    assert fmt_price(92.28, "INR") == "₹92.28"
+    assert fmt_price(3714.2, "USD") == "$3,714"
+    assert fmt_money_m(123456, "INR") == "₹12,346 Cr"
+    assert fmt_money_m(123456, "INR", plain=True) == "INR 12,346 Cr"
+    assert fmt_money_m(5000, "USD") == "$5,000M"

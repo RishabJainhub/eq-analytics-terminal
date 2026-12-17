@@ -28,7 +28,7 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from .assets import DRIVERS, AssetSpec
-from .data import load_panel
+from .data import load_asset
 from .features import CORE_COLUMNS, build_features, forward_log_return
 
 QUANTILES = (0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95)
@@ -257,7 +257,7 @@ def run_forecast(
 ) -> ForecastResult:
     """End-to-end: load data, backtest, decide source, produce live forecast."""
     if panel is None:
-        panel = load_panel(asset.symbol, asset.drivers)
+        panel = load_asset(asset)
     target, drivers = panel["target"], panel["drivers"]
     feats, y, prices = prepare_dataset(target, drivers, asset, horizon)
     # Backtest two consecutive windows: the recent one is the headline; the earlier one

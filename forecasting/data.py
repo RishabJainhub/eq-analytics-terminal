@@ -98,24 +98,58 @@ def fetch_history(symbol: str) -> pd.Series:
     raise DataUnavailable(f"Could not load history for {symbol} ({'; '.join(errors)})")
 
 
-def load_panel(symbol: str, driver_keys: Iterable[str] = (), fetch=fetch_history) -> Dict[str, object]:
+def _align(s: pd.Series, index: pd.DatetimeIndex, lag: bool = False) -> pd.Series:
+    """Align ``s`` to ``index`` using only values dated on or before each day.
+
+    With ``lag=True`` only values dated strictly *before* each day are used, for
+    drivers whose market closes after the target's (e.g. US data for an Indian
+    target: the S&P 500 close of day t is not known when NSE closes on day t).
+    Gaps are forward-filled at most 5 rows (holiday mismatches).
+    """
+    if lag:
+        s = s.copy()
+        s.index = s.index + pd.Timedelta(days=1)
+    union = index.union(s.index)
+    return s.reindex(union).sort_index().ffill(limit=5).reindex(index)
+
+
+def load_panel(
+    symbol: str,
+    driver_keys: Iterable[str] = (),
+    fetch=fetch_history,
+    fx_symbol: str = "",
+    unit_factor: float = 1.0,
+    session: str = "us",
+) -> Dict[str, object]:
     """Load the target series plus driver series aligned to the target's trading days.
 
     Returns ``{"target": Series, "drivers": DataFrame, "missing": [driver keys]}``.
-    Drivers that fail to download are skipped rather than failing the forecast.
-    Driver values are forward-filled at most 5 days (holiday mismatches) so a day's
-    features never use information from after that day.
+    If ``fx_symbol`` is given the target is converted: price * fx * unit_factor
+    (e.g. COMEX gold in USD/oz to INR per 10 g). Drivers that fail to download
+    are skipped rather than failing the forecast.
     """
     target = fetch(symbol)
+    if fx_symbol:
+        fx = _align(fetch(fx_symbol), target.index)
+        target = (target * fx * unit_factor).dropna()
+        target.name = f"{symbol}*{fx_symbol}"
+    elif unit_factor != 1.0:
+        target = target * unit_factor
     cols, missing = {}, []
     for key in driver_keys:
         drv = DRIVERS[key]
-        if drv.symbol == symbol:
+        if drv.symbol == symbol and not fx_symbol:
             continue
         try:
-            s = fetch(drv.symbol)
-            cols[key] = s.reindex(target.index.union(s.index)).sort_index().ffill(limit=5).reindex(target.index)
+            lag = session == "india" and drv.session != "india"
+            cols[key] = _align(fetch(drv.symbol), target.index, lag=lag)
         except DataUnavailable:
             missing.append(key)
     drivers = pd.DataFrame(cols, index=target.index)
     return {"target": target, "drivers": drivers, "missing": missing}
+
+
+def load_asset(spec, fetch=fetch_history) -> Dict[str, object]:
+    """``load_panel`` for an :class:`~forecasting.assets.AssetSpec`."""
+    return load_panel(spec.symbol, spec.drivers, fetch=fetch, fx_symbol=spec.fx_symbol,
+                      unit_factor=spec.unit_factor, session=spec.session)

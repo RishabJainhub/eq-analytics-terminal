@@ -4,10 +4,12 @@ The Nexus Equity Terminal is a Streamlit application (`app.py`) backed by a stan
 
 ## 1. Layers
 
-1. **Presentation (`app.py`):** custom HTML/CSS dark terminal, Plotly charts, six tabs: Search & Analyze, AI Analysis, Market Comparison, Valuation Model, Industry Ranking, Gold & Silver.
+1. **Presentation (`app.py`):** custom HTML/CSS dark terminal, Plotly charts, seven tabs: Search & Analyze, AI Analysis, Market Comparison, Valuation Model, Industry Ranking, Gold & Silver, India Markets. `formatting.py` handles currency display (₹ with lakh/crore grouping).
 2. **Market data:**
    - `app.py` fetches quotes and fundamentals for LLM context from Yahoo Finance (`v7/quote` with cookie/crumb, `v8/chart` fallback, `v10/quoteSummary`, Finviz and `yfinance` as last resorts).
    - `forecasting/data.py` fetches full daily history from the `v8/chart` endpoint (no crumb needed), falling back to `yfinance`, and cleans it (non-positive prints, duplicate days, single-day bad ticks).
+   - `load_asset` converts COMEX metals to INR where an asset defines `fx_symbol`, and lags drivers from markets that close after the target's (US data for Indian assets).
+   - Briefs record the company's reporting currency from Yahoo, and DCF figures are shown in it (INR in crore).
    - TLS certificates are verified. `NEXUS_INSECURE_SSL=1` disables verification for networks that intercept TLS.
 3. **LLM brief:** `Llama-3.1-8B-Instruct` through `huggingface_hub.InferenceClient` (Novita provider). The JSON reply is validated into the `AnalystBrief` Pydantic model (3 retries) and persisted in SQLite (`nexus_v2.db`).
 4. **Forecasting (`forecasting/`):** see below.
@@ -45,7 +47,7 @@ graph TD
 
 | Module | Responsibility |
 | :-- | :-- |
-| `assets.py` | Asset specs (`GC=F`, `SI=F`, any equity) and driver definitions |
+| `assets.py` | Asset specs (`GC=F`, `SI=F`, Indian indices, USD/INR, INR metals, any equity) and driver definitions with market sessions |
 | `data.py` | Download, clean and align histories (`load_panel`) |
 | `features.py` | Causal features, EWMA volatility, forward-return targets |
 | `engine.py` | Walk-forward backtest, evaluation, significance test, conformal intervals, live forecast |

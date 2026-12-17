@@ -93,8 +93,8 @@ def build_features(
                 ls = np.log(s.where(s > 0))
                 f[f"{col}_chg5"] = ls - ls.shift(5)
                 f[f"{col}_chg20"] = ls - ls.shift(20)
-                if col == "vix":
-                    f["vix_lvl"] = ls
+                if kinds.get(col) == "vol":
+                    f[f"{col}_lvl"] = ls
         if ratio_peer and ratio_peer in drivers.columns:
             peer = drivers[ratio_peer].where(drivers[ratio_peer] > 0)
             lr = lp - np.log(peer)

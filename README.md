@@ -28,6 +28,7 @@
 The **Nexus Equity Terminal** combines LLM-generated equity research, deterministic valuation, and statistically validated price forecasting in one Streamlit app:
 
 - 🧠 **LLaMA 3.1 analyst briefs:** live Yahoo Finance fundamentals are turned into a structured research brief (business model, risks, bull/bear case, competitive scores, DCF seeds) by `Llama-3.1-8B-Instruct`, validated against a strict Pydantic schema.
+- 🇮🇳 **India markets desk:** NIFTY 50, SENSEX, NIFTY Bank, USD/INR, and gold (₹/10 g) and silver (₹/kg) forecasts. NSE/BSE stocks get Indian drivers (NIFTY, India VIX, USD/INR), ₹ pricing with lakh/crore formatting, and INR-denominated DCFs.
 - 🥇 **Gold & silver forecasting desk:** probabilistic 1-day to 1-month forecasts for COMEX gold and silver with calibrated 50/80/90% ranges and P(higher), using the US dollar index, 10Y yield, VIX, S&P 500 and the gold/silver ratio as drivers.
 - 📈 **Backtest-gated forecasts for any ticker:** every forecast comes with a walk-forward backtest against random-walk baselines. The model is only used when it beats them with statistical significance in two separate test windows; otherwise the terminal says so and shows a calibrated baseline range.
 - 💵 **DCF modeller:** 3–10 year projections, terminal value, a 1,000-trial Monte Carlo over WACC and growth, and a WACC × growth sensitivity matrix.
@@ -46,7 +47,18 @@ Out-of-sample, test window Nov 2023 – Nov 2026, reproduced with `python script
 | Silver | 1 week | −2.4% | 0.90 | No | 81.0% | 91.1% |
 | Silver | 1 month | −9.9% | 0.98 | No | 73.1% | 83.7% |
 
-**How to read this:** no model has yet shown a *reliable* directional edge over a random walk for gold or silver, which is consistent with the academic evidence on liquid commodity futures. What the terminal does deliver reliably is **calibrated uncertainty**: its 80% ranges contained the realised price about 80% of the time. Treat the forecasts as risk ranges, not trading signals. The scorecard in the app re-runs this backtest on the latest data every time.
+Indian markets (same method, test window Oct/Nov 2023 – Nov 2026):
+
+| Asset | 1-day MAE skill (p) | 1-week MAE skill (p) | 1-month MAE skill (p) | 80% coverage 1d / 1w / 1m |
+|:--|--:|--:|--:|--:|
+| NIFTY 50 | −0.7% (0.89) | −1.5% (0.82) | −2.1% (0.68) | 78.8% / 78.2% / 78.6% |
+| SENSEX | −0.6% (0.85) | +0.3% (0.40) | −1.2% (0.68) | 79.0% / 79.4% / 78.2% |
+| NIFTY Bank | −0.6% (0.87) | −1.6% (0.86) | −0.4% (0.54) | 78.6% / 81.0% / 79.9% |
+| USD / INR | +1.2% (0.12) | −0.7% (0.75) | −2.0% (0.70) | 81.2% / 79.6% / 82.4% |
+| Gold (₹/10 g) | +0.7% (0.20) | −0.2% (0.54) | −4.7% (0.84) | 79.2% / 77.4% / 75.3% |
+| Silver (₹/kg) | −0.8% (0.84) | −1.4% (0.80) | −8.5% (0.96) | 78.2% / 79.5% / 71.4% |
+
+**How to read this:** no model has yet shown a *reliable* directional edge over a random walk for gold, silver or the Indian indices, which is consistent with the academic evidence on liquid markets. What the terminal does deliver reliably is **calibrated uncertainty**: its 80% ranges contained the realised price about 80% of the time. Treat the forecasts as risk ranges, not trading signals. The scorecard in the app re-runs this backtest on the latest data every time.
 
 ---
 
@@ -128,9 +140,10 @@ flowchart TD
 
 ```
 eq-analytics-terminal/
-├── app.py                          # Streamlit application (6 tabs)
+├── app.py                          # Streamlit application (7 tabs)
+├── formatting.py                   # Currency formatting (₹ lakh/crore grouping)
 ├── forecasting/                    # Validated forecasting engine (no Streamlit dependency)
-│   ├── assets.py                   #   Gold/silver/equity specs and macro drivers
+│   ├── assets.py                   #   Gold/silver, Indian and equity specs, macro drivers
 │   ├── data.py                     #   Yahoo Finance download & cleaning
 │   ├── features.py                 #   Causal feature engineering
 │   ├── engine.py                   #   Walk-forward backtest, edge gate, conformal ranges
@@ -190,7 +203,8 @@ streamlit run app.py
 ```bash
 pytest -q                                   # offline tests
 python scripts/backtest.py                  # gold & silver report
-python scripts/backtest.py AAPL --horizons 5 20
+python scripts/backtest.py nifty gold_inr   # Indian assets
+python scripts/backtest.py RELIANCE.NS AAPL --horizons 5 20
 ```
 
 ---

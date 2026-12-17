@@ -3,9 +3,9 @@ message: "If you use this software in your research or business analytics projec
 authors:
 - family-names: "Jain"
   given-names: "Rishab P"
-title: "Nexus Equity Terminal: RAG-Powered AI Financial Analysis Platform"
-version: 2.0.0
-date-released: 2026-02-24
+title: "Nexus Equity Terminal: LLM Equity Research and Validated Probabilistic Forecasting"
+version: 3.0.0
+date-released: 2026-12-17
 url: "https://github.com/RishabJainhub/eq-analytics-terminal"
 repository-code: "https://github.com/RishabJainhub/eq-analytics-terminal"
-abstract: "An enterprise-grade quantitative trading and equity research platform bridging deterministic financial modeling (DCF) with Generative AI (Llama-3.1). Features dynamic retrieval-augmented generation (RAG) for ingesting SEC filings and a macroeconomic shock simulator."
+abstract: "An equity research terminal combining LLM-generated research briefs (Llama-3.1) with deterministic DCF valuation and walk-forward-validated probabilistic price forecasts for equities, gold and silver, including conformal prediction ranges and significance-tested comparison against random-walk baselines."

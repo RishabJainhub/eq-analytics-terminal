@@ -1,44 +1,54 @@
 # 🏗️ Technical Architecture
 
-This document outlines the system architecture of the **Nexus Equity Terminal (V2)**, detailing the data flow from unstructured PDF ingestion to structured LLM inference and UI rendering.
+The Nexus Equity Terminal is a Streamlit application (`app.py`) backed by a standalone forecasting package (`forecasting/`). The forecasting package has no Streamlit dependency, so it is unit-tested and runnable from the command line (`scripts/backtest.py`).
 
-## 1. High-Level System Architecture
+## 1. Layers
 
-The application is built on a monolithic Streamlit backend that dynamically orchestrates external AI models and high-performance vector stores locally in memory.
+1. **Presentation (`app.py`):** custom HTML/CSS dark terminal, Plotly charts, six tabs: Search & Analyze, AI Analysis, Market Comparison, Valuation Model, Industry Ranking, Gold & Silver.
+2. **Market data:**
+   - `app.py` fetches quotes and fundamentals for LLM context from Yahoo Finance (`v7/quote` with cookie/crumb, `v8/chart` fallback, `v10/quoteSummary`, Finviz and `yfinance` as last resorts).
+   - `forecasting/data.py` fetches full daily history from the `v8/chart` endpoint (no crumb needed), falling back to `yfinance`, and cleans it (non-positive prints, duplicate days, single-day bad ticks).
+   - TLS certificates are verified. `NEXUS_INSECURE_SSL=1` disables verification for networks that intercept TLS.
+3. **LLM brief:** `Llama-3.1-8B-Instruct` through `huggingface_hub.InferenceClient` (Novita provider). The JSON reply is validated into the `AnalystBrief` Pydantic model (3 retries) and persisted in SQLite (`nexus_v2.db`).
+4. **Forecasting (`forecasting/`):** see below.
+5. **Valuation:** DCF, Monte Carlo and sensitivity table in `app.py`, seeded by the brief's FCF, WACC and growth.
 
-### Layer Diagram
-
-1. **Presentation Layer (UI):** Custom HTML/CSS injected into Streamlit to create a Bloomberg-style dark mode terminal. Employs Plotly Graph Objects for real-time visualization.
-2. **Orchestration Layer:** Python 3.10 native processing. Manages session states, handles user inputs (sliders, drop-downs), and triggers backend pipelines.
-3. **Retrieval-Augmented Generation (RAG) Engine:**
-    - **Chunking:** `langchain_text_splitters` RecursiveCharacterTextSplitter chunks 100-page PDFs into 1000-character segments with 150-character overlap.
-    - **Embedding:** `sentence-transformers/all-MiniLM-L6-v2` (Local execution via HuggingFaceEmbeddings).
-    - **Vector Store:** `FAISS` running entirely in memory (CPU bound).
-4. **Inference Layer (LLM):** `Llama-3.1-8B-Instruct` served via the Novita API endpoint using `huggingface_hub.InferenceClient`.
-
-## 2. Data Pipeline: PDF to Structured Insights
-
-The core innovation of the terminal is transforming unstructured corporate filings into a strict, programmatic JSON schema.
+## 2. LLM pipeline
 
 ```mermaid
 graph TD
-    A[Raw SEC 10-K PDF] -->|PyPDF2 Extraction| B[Raw Text Blob]
-    B -->|LangChain Splitter| C[Document Chunks]
-    C -->|all-MiniLM-L6-v2| D[(FAISS Vector DB)]
-    
-    E[User Query via App] -->|Similarity Search| D
-    D -->|Top 5 K-Neighbors Context| F[Prompt Construction]
-    F -->|System Prompt Template| G[Llama-3.1-8B-Instruct]
-    
-    G -->|Raw Text Output| H{Regex JSON Extractor}
-    H -->|Parses JSON block| I[Pydantic BaseModel Parsing]
-    I -->|Enforces Types, Lists, Bounds| J[AnalystBrief Object]
-    J -->|Rendered to UI| K[Terminal Dashboard]
+    A[Ticker or company name] -->|Yahoo search| B[Resolved ticker]
+    B --> C[Quote, fundamentals, 1y performance]
+    C -->|Prompt with JSON schema| D[Llama-3.1-8B-Instruct]
+    D -->|Regex JSON extraction| E[Pydantic AnalystBrief]
+    E --> F[(SQLite)]
+    E --> G[Terminal tabs and PDF export]
 ```
 
-## 3. Quantitative Modeling Integration
+## 3. Forecasting engine
 
-The terminal leverages the qualitative LLM outputs (e.g., Base FCF, Estimated WACC, Terminal Growth Rate) as *seed inputs* for deterministic financial models.
+```mermaid
+graph TD
+    A[Target daily history] --> C[features.build_features]
+    B[Drivers: DXY, 10Y, VIX, S&P 500, other metal] -->|aligned, ffill <= 5 days| C
+    C --> D[engine.walk_forward]
+    D -->|quarterly purged refits| E[Out-of-sample predictions: model, drift, no-change]
+    E --> F[engine.evaluate: MAE, hit rate, Brier, coverage, Diebold-Mariano]
+    F --> G{Edge gate}
+    G -->|significant and stable| H[Model forecast]
+    G -->|otherwise| I[Best baseline forecast]
+    E -->|conformal residuals| J[Quantiles and P-higher]
+    H --> K[ForecastResult]
+    I --> K
+    J --> K
+```
 
-- **DCF Simulator:** A programmatic loop calculates Present Value (PV) of future cash flows and Terminal Value (TV) based on real-time user slider adjustments, overriding the LLM seeds.
-- **Macro-Universe Sensitivity:** The system maintains a baseline of 30 S&P 500 tech companies (loaded from `macro_universe.json`). By applying beta-like sensitivity multipliers to Interest Rates and Inflation, the system dynamically calculates market cap variance.
+| Module | Responsibility |
+| :-- | :-- |
+| `assets.py` | Asset specs (`GC=F`, `SI=F`, any equity) and driver definitions |
+| `data.py` | Download, clean and align histories (`load_panel`) |
+| `features.py` | Causal features, EWMA volatility, forward-return targets |
+| `engine.py` | Walk-forward backtest, evaluation, significance test, conformal intervals, live forecast |
+| `plots.py` | Fan chart, backtest chart, gold/silver ratio chart |
+
+In the app, `cached_panel` and `cached_forecast` cache downloads and backtests for one hour. A first forecast takes about 5–10 seconds per asset and horizon.

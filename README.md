@@ -1,16 +1,15 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1218,50:1b2b50,100:3b83f6&height=220&section=header&text=Nexus%20Equity%20Terminal&fontSize=42&fontColor=ffffff&animation=twinkling&fontAlignY=35&desc=AI-Driven%20Quantitative%20Equity%20Research%20%7C%20LLaMA%203.1%20%7C%20FAISS%20RAG%20%7C%20PyTorch%20GRU&descSize=16&descAlignY=55&descColor=cccccc" alt="Nexus Equity Terminal Banner" width="100%">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1218,50:1b2b50,100:3b83f6&height=220&section=header&text=Nexus%20Equity%20Terminal&fontSize=42&fontColor=ffffff&animation=twinkling&fontAlignY=35&desc=AI%20Equity%20Research%20%7C%20LLaMA%203.1%20%7C%20Validated%20Gold%20%26%20Silver%20Forecasts&descSize=16&descAlignY=55&descColor=cccccc" alt="Nexus Equity Terminal Banner" width="100%">
 
-**Institutional-grade quantitative equity research and commercial due diligence terminal powered by LLaMA 3.1, FAISS RAG, and PyTorch GRU neural networks.**
+**Quantitative equity research terminal: LLaMA 3.1 analyst briefs, DCF valuation, and walk-forward-validated probabilistic price forecasts for stocks, gold and silver.**
 
 <p align="center">
   <a href="https://eq-analytics-terminal-ydszosnnq52xexcpanx8dz.streamlit.app/"><img src="https://img.shields.io/badge/Live_Demo-Streamlit_Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live Demo"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
-  <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch"></a>
+  <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" alt="scikit-learn"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/Meta_LLaMA-3.1--8B-047ED6?style=for-the-badge&logo=meta&logoColor=white" alt="Meta LLaMA 3.1"></a>
-  <a href="https://huggingface.co/"><img src="https://img.shields.io/badge/Hugging_Face-Transformers-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face"></a>
-  <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/Vector_Store-FAISS-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white" alt="FAISS"></a>
+  <a href="https://huggingface.co/"><img src="https://img.shields.io/badge/Hugging_Face-Inference-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License"></a>
 </p>
 
@@ -24,17 +23,30 @@
 
 ---
 
-## ⚡ Executive Summary & Quantified Impact
+## ⚡ Executive Summary
 
-The **Nexus Equity Terminal** is an autonomous quantitative equity research and valuation terminal designed to bridge the gap between deterministic corporate finance, deep learning time-series forecasting, and Retrieval-Augmented Generation (RAG).
+The **Nexus Equity Terminal** combines LLM-generated equity research, deterministic valuation, and statistically validated price forecasting in one Streamlit app:
 
-Built for institutional research analysts, M&A associates, and investment syndicates, the terminal compresses manual equity screening and fundamental valuation cycles across **50+ global equities**:
+- 🧠 **LLaMA 3.1 analyst briefs:** live Yahoo Finance fundamentals are turned into a structured research brief (business model, risks, bull/bear case, competitive scores, DCF seeds) by `Llama-3.1-8B-Instruct`, validated against a strict Pydantic schema.
+- 🥇 **Gold & silver forecasting desk:** probabilistic 1-day to 1-month forecasts for COMEX gold and silver with calibrated 50/80/90% ranges and P(higher), using the US dollar index, 10Y yield, VIX, S&P 500 and the gold/silver ratio as drivers.
+- 📈 **Backtest-gated forecasts for any ticker:** every forecast comes with a walk-forward backtest against random-walk baselines. The model is only used when it beats them with statistical significance in two separate test windows; otherwise the terminal says so and shows a calibrated baseline range.
+- 💵 **DCF modeller:** 3–10 year projections, terminal value, a 1,000-trial Monte Carlo over WACC and growth, and a WACC × growth sensitivity matrix.
+- ⏱️ **Fast research loop:** a full company brief with valuation seeds is generated in under a minute; a 50-company demo dataset loads instantly without an API key.
 
-- ⏱️ **75% Research Acceleration:** Slashes equity research turnaround from 4–6 hours down to **<30 minutes** per comprehensive ticker dossier.
-- 🎯 **50,000 Monte Carlo Trials:** Validated via an exhaustive 6-dimension simulation framework scoring **8.71 / 10.0** on synthetic stress audits.
-- 🧠 **Dynamic LLaMA 3.1 + FAISS RAG:** Autonomous ingestion of SEC 10-K filings vectorized with `sentence-transformers/all-MiniLM-L6-v2` and indexed in FAISS for sub-second semantic retrieval.
-- 📈 **PyTorch GRU Forecasting:** 32-node recurrent neural network trained dynamically over 50 epochs to project 10-day price trajectories with quantitative confidence intervals.
-- 💵 **Real-Time Multi-Stage DCF Modeler:** Automated WACC computation, terminal growth sensitivity matrices, and 5-year free cash flow (FCF) waterfall charts.
+### Current backtest results (gold & silver)
+
+Out-of-sample, test window Nov 2023 – Nov 2026, reproduced with `python scripts/backtest.py`:
+
+| Asset | Horizon | Model MAE skill vs best baseline | Diebold-Mariano p | Edge confirmed? | 80% range coverage | 90% range coverage |
+|:--|:--|--:|--:|:--:|--:|--:|
+| Gold | 1 day | +1.1% | 0.02 | No (failed earlier window) | 79.4% | 90.1% |
+| Gold | 1 week | +0.6% | 0.36 | No | 79.0% | 89.8% |
+| Gold | 1 month | −1.2% | 0.61 | No | 78.2% | 88.4% |
+| Silver | 1 day | −0.4% | 0.74 | No | 78.3% | 88.9% |
+| Silver | 1 week | −2.4% | 0.90 | No | 81.0% | 91.1% |
+| Silver | 1 month | −9.9% | 0.98 | No | 73.1% | 83.7% |
+
+**How to read this:** no model has yet shown a *reliable* directional edge over a random walk for gold or silver, which is consistent with the academic evidence on liquid commodity futures. What the terminal does deliver reliably is **calibrated uncertainty**: its 80% ranges contained the realised price about 80% of the time. Treat the forecasts as risk ranges, not trading signals. The scorecard in the app re-runs this backtest on the latest data every time.
 
 ---
 
@@ -42,35 +54,36 @@ Built for institutional research analysts, M&A associates, and investment syndic
 
 ```mermaid
 flowchart TD
-    subgraph INGESTION ["📥 Ingestion & Live Market Pipeline"]
-        A["Live Yahoo Finance API / SEC EDGAR"] -->|SSL-Bypass Ingestion| B["Market Data Stream"]
-        C["SEC 10-K & Financial Filings"] -->|PDF / Text Extraction| D["Document Chunker"]
+    subgraph INGESTION ["📥 Market Data"]
+        A["Yahoo Finance v8 chart / v7 quote API<br/>(yfinance fallback)"] --> B["Prices, fundamentals"]
+        A --> C["Gold & silver futures, DXY, 10Y, VIX, S&P 500"]
     end
 
-    subgraph RAG_CORE ["🧠 Semantic RAG & Vector Engine"]
-        D -->|all-MiniLM-L6-v2| E["FAISS Vector Store"]
-        E -->|Semantic Query Retrieval| F["Augmented Prompt Synthesizer"]
-        F -->|Pydantic Schema Validation| G["Meta LLaMA 3.1 8B Instruct"]
+    subgraph LLM ["🧠 Research Brief"]
+        B -->|Context prompt| G["Meta LLaMA 3.1 8B Instruct"]
+        G -->|Pydantic schema validation| H["AnalystBrief"]
     end
 
-    subgraph QUANT_CORE ["📊 Quantitative & Deep Learning Engine"]
-        B -->|1-Year Adjusted Close| H["PyTorch GRU Neural Network"]
-        H -->|50 Epochs On-the-Fly Training| I["10-Day Price Forecast & Signals"]
-        B -->|Financial Statements| J["Multi-Stage DCF Valuation Engine"]
-        G -.->|LLM Extracted Baseline FCF & WACC| J
-        J -->|50,000 Trial Simulation| K["Monte Carlo Risk Distribution"]
+    subgraph QUANT ["📊 Forecasting & Valuation"]
+        C --> F["Causal feature builder"]
+        B --> F
+        F --> W["Walk-forward backtest<br/>gradient boosting vs. random walks"]
+        W -->|Diebold-Mariano + stability gate| S["Forecast source selection"]
+        W -->|Split-conformal residuals| I["Calibrated ranges & P(higher)"]
+        H -->|FCF, WACC, g seeds| J["DCF + Monte Carlo + sensitivity"]
     end
 
-    subgraph UI ["🖥️ Institutional Terminal Interface"]
-        G --> L["Bloomberg-Style Streamlit Dashboard"]
+    subgraph UI ["🖥️ Streamlit Terminal"]
+        H --> L["AI Analysis · Comparison · Ranking"]
+        S --> L
         I --> L
-        K --> L
-        L --> M["Interactive Plotly Visuals & PDF Export"]
+        J --> L
+        L --> M["Plotly charts & PDF export"]
     end
 
     style INGESTION fill:#0d1218,stroke:#1e3a5f,color:#fff
-    style RAG_CORE fill:#0d1218,stroke:#3b82f6,color:#fff
-    style QUANT_CORE fill:#0d1218,stroke:#7c3aed,color:#fff
+    style LLM fill:#0d1218,stroke:#3b82f6,color:#fff
+    style QUANT fill:#0d1218,stroke:#7c3aed,color:#fff
     style UI fill:#0d1218,stroke:#10b981,color:#fff
 ```
 
@@ -78,24 +91,23 @@ flowchart TD
 
 ## 🚀 Key Technical Capabilities
 
-### 1. Dynamic FAISS RAG with LLaMA 3.1 8B
-- Autonomous semantic vector indexing over corporate 10-K filings, earnings transcripts, and competitive reports.
-- Employs HuggingFace's `all-MiniLM-L6-v2` dense embeddings with L2 distance normalization in FAISS.
-- Eliminates hallucination through **strict Pydantic schema constraints** (`BaseModel`), enforcing structured JSON output for moat ratings, debt overhangs, and margin trajectories.
+### 1. Validated probabilistic forecasting (`forecasting/`)
+- **Causal features only:** volatility-scaled momentum (5–250 days), moving-average distance, RSI, drawdown, volatility regime, month, and driver changes. A unit test rewrites the future and checks that past features are unchanged.
+- **Model:** heavily regularised `HistGradientBoostingRegressor` (absolute-error loss) on volatility-standardised forward returns.
+- **Walk-forward backtest:** quarterly refits on an expanding window, with training targets purged so none overlaps the test period; scored on the most recent ~3 years plus an earlier ~3-year stability window.
+- **Edge gate:** the model is used only if it lowers mean absolute error versus the best baseline (no-change or 10-year drift), the Diebold-Mariano test (Newey-West variance, Harvey-Leybourne-Newbold correction) gives p < 0.05, **and** it also wins in the earlier window.
+- **Calibrated ranges:** split-conformal intervals from ~6 years of past out-of-sample errors scaled by current EWMA volatility; realised coverage is reported next to every forecast.
 
-### 2. PyTorch GRU Neural Network Forecaster
-- Implements a custom PyTorch Gated Recurrent Unit (`torch.nn.GRU`) architecture optimized for financial time series.
-- Ingests 252 trading days of normalized closing prices, passes them through a 32-node hidden layer, and executes 50 training epochs on the fly.
-- Outputs a 10-day directional price trajectory classified into **BULLISH**, **BEARISH**, or **NEUTRAL** bands with probabilistic confidence scoring.
+### 2. LLaMA 3.1 research briefs
+- Live quote, fundamentals and 1-year price performance are assembled into a prompt for `meta-llama/Llama-3.1-8B-Instruct` (Hugging Face Inference, Novita provider).
+- Output is parsed and validated against an `AnalystBrief` Pydantic model with retries; results persist to SQLite.
 
-### 3. Institutional Multi-Stage DCF & Sensitivity Matrix
-- Calculates Enterprise Value (EV) and Implied Share Price using Gordon Growth and Multi-Stage Exit Multiple methodologies.
-- Dynamic input sliders allow analysts to stress-test WACC (5.0% – 15.0%), Perpetual Growth Rate $g$ (1.0% – 4.5%), and EBITDA margins.
-- Visualizes 5-year cash flow projections via interactive Plotly waterfall diagrams and 2D sensitivity heatmaps.
+### 3. DCF valuation & Monte Carlo
+- Editable WACC, terminal growth, base FCF and projection length (3–10 years), seeded from the LLM brief.
+- 1,000-trial Monte Carlo over WACC and growth, plus a 5×5 WACC × growth sensitivity table.
 
-### 4. Algorithmic Multi-Asset Screening
-- Comprehensive coverage of **50+ equities** spanning US Large-Cap Tech, Healthcare, Energy, and European/Indian ADRs.
-- Real-time valuation radar evaluating EV/EBITDA, Forward P/E, PEG Ratio, Beta, and ROIC against dynamically computed industry medians.
+### 4. Cross-company comparison
+- Radar profiles, head-to-head scores, a correlation matrix of brief metrics, and sector rankings across analysed or demo companies.
 
 ---
 
@@ -103,12 +115,12 @@ flowchart TD
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend & UI** | Streamlit, Custom Dark Terminal CSS, Plotly Graph Objects, HTML5 Canvas |
-| **Deep Learning** | PyTorch (`torch.nn.GRU`), Scikit-learn (MinMaxScaler), NumPy, Pandas |
-| **Vector Search** | FAISS (Facebook AI Similarity Search), LangChain Text Splitters |
-| **Embeddings & LLM** | Meta LLaMA 3.1 8B Instruct, Hugging Face `all-MiniLM-L6-v2` |
-| **Market Data** | Yahoo Finance Endpoints (`v7/quote`, `v10/quoteSummary`), SEC EDGAR |
-| **Validation & Schema** | Pydantic V2, JSON Schema Enforcement, Python 3.11+ |
+| **Frontend & UI** | Streamlit, custom dark terminal CSS, Plotly |
+| **Forecasting** | scikit-learn (gradient boosting), NumPy, pandas; conformal prediction, Diebold-Mariano testing |
+| **LLM** | Meta LLaMA 3.1 8B Instruct via `huggingface_hub.InferenceClient` |
+| **Market Data** | Yahoo Finance endpoints (`v8/chart`, `v7/quote`, `v10/quoteSummary`), `yfinance` fallback |
+| **Validation & Storage** | Pydantic v2, SQLite |
+| **Quality** | pytest (offline synthetic-data tests), flake8, GitHub Actions on Python 3.11 & 3.13 |
 
 ---
 
@@ -116,22 +128,20 @@ flowchart TD
 
 ```
 eq-analytics-terminal/
-├── app.py                          # Main Streamlit application & interactive terminal
-├── requirements.txt                # Production Python dependencies
-├── macro_universe.json             # Baseline multi-asset screener data (50+ tickers)
-├── demo_profiles.json              # Pre-computed SEC financial filing embeddings
-├── repo_metadata.json              # Repository metadata, topic tags & description
-├── LICENSE                         # MIT Open Source License
-├── CITATION.cff                    # Academic software citation
-├── CONTRIBUTING.md                 # Open-source contribution guidelines
-├── SECURITY.md                     # Security reporting protocol
-├── assets/                         # Custom dark-theme CSS & UI assets
-├── config/
-│   └── env.example                 # Environment configuration template
-└── docs/
-    ├── SETUP.md                    # Detailed deployment instructions
-    ├── ARCHITECTURE.md             # In-depth RAG & neural network architecture
-    └── METHODOLOGY.md              # Quantitative DCF & Monte Carlo methodology
+├── app.py                          # Streamlit application (6 tabs)
+├── forecasting/                    # Validated forecasting engine (no Streamlit dependency)
+│   ├── assets.py                   #   Gold/silver/equity specs and macro drivers
+│   ├── data.py                     #   Yahoo Finance download & cleaning
+│   ├── features.py                 #   Causal feature engineering
+│   ├── engine.py                   #   Walk-forward backtest, edge gate, conformal ranges
+│   └── plots.py                    #   Plotly fan, backtest and ratio charts
+├── scripts/backtest.py             # Command-line backtest report
+├── tests/test_forecasting.py       # Offline tests (look-ahead, calibration, edge detection)
+├── demo_profiles.json              # 50 pre-computed company briefs for demo mode
+├── requirements.txt                # Runtime dependencies (bounded versions)
+├── requirements-dev.txt            # + pytest, flake8
+├── config/env.example              # Environment variable template
+└── docs/                           # Setup, architecture and methodology guides
 ```
 
 ---
@@ -140,19 +150,18 @@ eq-analytics-terminal/
 
 | Guide | Description |
 | :--- | :--- |
-| [📖 Setup Guide](docs/SETUP.md) | Local installation, dependency management, and cloud deployment |
-| [🏗️ Architecture Deep-Dive](docs/ARCHITECTURE.md) | RAG data flow, FAISS vector indexing, and PyTorch GRU specifications |
-| [🔬 Methodology & Financial Models](docs/METHODOLOGY.md) | Multi-stage DCF, Monte Carlo risk trials, and valuation mathematics |
-| [🤝 Contributing Guidelines](CONTRIBUTING.md) | Branching guidelines, PR standards, and testing protocols |
+| [📖 Setup Guide](docs/SETUP.md) | Local installation, tests and Streamlit Cloud deployment |
+| [🏗️ Architecture](docs/ARCHITECTURE.md) | Data flow, LLM pipeline and forecasting engine |
+| [🔬 Methodology](docs/METHODOLOGY.md) | Forecast validation, conformal ranges, DCF and Monte Carlo |
+| [🤝 Contributing Guidelines](CONTRIBUTING.md) | Branching guidelines, PR standards, and testing |
 
 ---
 
 ## 🚀 Quick Start & Local Setup
 
 ### Prerequisites
-- Python 3.10+ (Python 3.11 recommended)
-- Git & Virtual Environment
-- HuggingFace API Token ([huggingface.co/settings/tokens](https://huggingface.co/settings/tokens))
+- Python 3.11+
+- HuggingFace API token for LLM briefs ([huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)). Not needed for the gold & silver desk, forecasts or demo mode.
 
 ### 1. Clone the Repository
 ```bash
@@ -164,7 +173,7 @@ cd eq-analytics-terminal
 ```bash
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ### 3. Configure API Credentials
@@ -176,18 +185,24 @@ export HF_TOKEN="your_huggingface_token_here"
 ```bash
 streamlit run app.py
 ```
-Access the local Bloomberg-style terminal in your browser at `http://localhost:8501`.
+
+### 5. Test & Backtest
+```bash
+pytest -q                                   # offline tests
+python scripts/backtest.py                  # gold & silver report
+python scripts/backtest.py AAPL --horizons 5 20
+```
 
 ---
 
 ## 📝 Academic Citation
 
-If you utilize the Nexus Equity Terminal architecture, GRU forecasting model, or RAG methodology in academic research or professional publications, please cite:
+If you use the Nexus Equity Terminal, its forecasting validation methodology, or its LLM research pipeline in academic research or professional publications, please cite:
 
 ```bibtex
 @software{jain_nexus_terminal_2026,
   author       = {Jain, Rishab Prakash},
-  title        = {Nexus Equity Terminal: Quantitative Financial Intelligence, Dynamic RAG, and PyTorch Neural Modeling},
+  title        = {Nexus Equity Terminal: LLM Equity Research and Validated Probabilistic Forecasting},
   year         = {2026},
   publisher    = {GitHub},
   url          = {https://github.com/RishabJainhub/eq-analytics-terminal}

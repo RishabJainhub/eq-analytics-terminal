@@ -5,17 +5,17 @@ First off, thank you for considering contributing to the Nexus Equity Terminal! 
 ## How Can I Contribute?
 
 ### Reporting Bugs
-If you find a bug regarding the LLM output parsing, the FAISS vector indexing, or a UI component failing to render, please submit an Issue on GitHub. Provide your error logs and ideally the specific SEC 10-K PDF you were trying to ingest when the error occurred.
+If you find a bug in LLM output parsing, the forecasting engine, or a UI component failing to render, please submit an Issue on GitHub with your error logs and the ticker you were analysing.
 
 ### Proposing Enhancements
 We are always looking to expand the quantitative capabilities of the terminal. If you have a suggestion:
 - Expand the `simulate_dcf()` function to include WACC calculation from raw Beta, Risk-Free Rate, and Equity Risk Premium.
-- Expand the `macro_universe.json` baseline to include more than 30 S&P 500 companies.
+- Add new assets or drivers to `forecasting/assets.py` (e.g. platinum, real yields), and include their `scripts/backtest.py` results in the PR.
 - Introduce additional Large Language Models via HuggingFace's Inference API.
 
 ### Pull Requests
 1. Fork the repo and create your branch from `main`.
-2. If you've added code that should be tested, add tests.
+2. If you've added code that should be tested, add tests and make sure `pytest -q` passes. Forecasting changes must not reduce out-of-sample coverage or remove the baseline comparison.
 3. Keep your PRs highly focused. Do not mix unrelated changes in the same Pull Request.
 4. Ensure the UI aesthetic (dark-mode, dense metric cards) is maintained.
 5. Issue that pull request!

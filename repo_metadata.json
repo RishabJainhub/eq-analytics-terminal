@@ -1,10 +1,11 @@
 {
-  "description": "AI-driven quantitative equity analysis terminal powered by LLaMA 3.1, PyTorch GRU neural networks, and FAISS RAG. Delivers multi-asset DCF valuation and algorithmic screening.",
+  "description": "Quantitative research terminal: LLaMA 3.1 equity briefs, DCF valuation, and walk-forward-validated probabilistic forecasts for stocks, gold and silver.",
   "topics": [
     "quantitative-finance",
     "rag",
     "llama3",
-    "pytorch",
+    "time-series-forecasting",
+    "gold",
     "equity-research",
     "streamlit",
     "financial-analysis"

@@ -4,7 +4,7 @@ This guide covers running the Nexus Equity Terminal locally for development, and
 
 ## Prerequisites
 - Python 3.11 or higher
-- A HuggingFace access token (only needed for LLM briefs; the gold & silver desk, forecasts and demo mode work without it).
+- A Groq API key (free at console.groq.com/keys) or a Hugging Face token, only needed for LLM briefs; the gold & silver desk, forecasts and demo mode work without one.
 
 ## 1. Local Development Setup
 
@@ -25,9 +25,10 @@ Install dependencies (`requirements-dev.txt` adds pytest and flake8):
 pip install -r requirements-dev.txt
 ```
 
-Set your HuggingFace environment variable. The app uses the `novita` provider for `meta-llama/Llama-3.1-8B-Instruct`.
+Set an LLM key. Groq is tried first (`openai/gpt-oss-120b`, then `gpt-oss-20b`); Hugging Face Inference Providers is the fallback, with automatic provider routing. See `llm.py`.
 ```bash
-export HF_TOKEN="your_huggingface_token_here"
+export GROQ_API_KEY="your_groq_key_here"
+export HF_TOKEN="your_huggingface_token_here"   # optional fallback
 ```
 
 Run the Streamlit server:
@@ -52,8 +53,9 @@ If your network intercepts TLS and Python cannot verify Yahoo Finance's certific
 2. Log into [Streamlit Share](https://share.streamlit.io).
 3. Click "New App" and select this repository and the `app.py` file.
 4. Open the "Advanced Settings" menu during setup and choose Python 3.11 or newer.
-5. In the secrets manager, add your HuggingFace token:
+5. In the secrets manager, add your LLM key(s) at the top level (not under a `[section]`):
    ```toml
-   HF_TOKEN = "your_token_here"
+   GROQ_API_KEY = "your_groq_key_here"
+   HF_TOKEN = "your_hf_token_here"   # optional fallback
    ```
 6. Deploy. Dependencies install in a couple of minutes (no PyTorch is needed).

@@ -5,7 +5,7 @@
 **Quantitative equity research terminal: LLaMA 3.1 analyst briefs, DCF valuation, and walk-forward-validated probabilistic price forecasts for stocks, gold and silver.**
 
 <p align="center">
-  <a href="https://eq-analytics-terminal-ydszosnnq52xexcpanx8dz.streamlit.app/"><img src="https://img.shields.io/badge/Live_Demo-Streamlit_Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live Demo"></a>
+  <a href="https://eq-analytics-terminal-9fzcnlsq5nbp4pf8ukgc98.streamlit.app/"><img src="https://img.shields.io/badge/Live_Demo-Streamlit_Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live Demo"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" alt="scikit-learn"></a>
   <a href="https://github.com/RishabJainhub/eq-analytics-terminal"><img src="https://img.shields.io/badge/Meta_LLaMA-3.1--8B-047ED6?style=for-the-badge&logo=meta&logoColor=white" alt="Meta LLaMA 3.1"></a>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://eq-analytics-terminal-ydszosnnq52xexcpanx8dz.streamlit.app/">
+  <a href="https://eq-analytics-terminal-9fzcnlsq5nbp4pf8ukgc98.streamlit.app/">
     <img src="demo.gif" alt="Nexus Terminal Demo Walkthrough" width="90%" style="border-radius: 12px; border: 1px solid #3b82f6; box-shadow: 0 0 24px rgba(59, 130, 246, 0.45);">
   </a>
 </p>

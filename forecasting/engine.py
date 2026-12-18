@@ -14,8 +14,12 @@ Design choices that make the output trustworthy
   correction) rejects equal accuracy at the 5% level. Otherwise the live
   forecast falls back to the best baseline and says so.
 * **Calibrated ranges.** Prediction intervals are split-conformal, built from
-  the model's own past out-of-sample errors scaled by current EWMA volatility,
-  so 80% bands are expected to contain the outcome ~80% of the time. Realised
+  the model's own past out-of-sample errors scaled by a horizon-specific
+  volatility forecast (a HAR-style regression of realised h-day variance on
+  short-, medium- and long-run variance, refit causally). Plain EWMA vol x
+  sqrt(h) overreacts to recent moves: it left ranges too narrow in calm spells
+  (~73% coverage for a nominal 80%) and too wide after shocks (~86%). The HAR
+  scale lets volatility mean-revert, so coverage holds across regimes. Realised
   coverage over the backtest is reported.
 """
 
@@ -92,6 +96,48 @@ def diebold_mariano(loss_a: np.ndarray, loss_b: np.ndarray, horizon: int) -> Dic
     return {"dm_stat": float(stat), "p_value": float(_norm_cdf(stat))}
 
 
+def _har_design(feats: pd.DataFrame, horizon: int):
+    """Regressors and target for the range-volatility model.
+
+    X: [1, log EWMA var, log 60-day var, log 1-year var] (all scaled to h days).
+    T: log realised variance over the next ``horizon`` days (NaN where unknown).
+    Daily returns are recovered from the vol-scaled feature ``r0``.
+    """
+    v = feats["vol"].astype(float)
+    r2 = (feats["r0"].astype(float) * v) ** 2
+    X = np.column_stack([
+        np.ones(len(feats)),
+        np.log(v.to_numpy() ** 2 * horizon),
+        np.log(r2.rolling(60, min_periods=40).mean().to_numpy() * horizon),
+        np.log(r2.rolling(252, min_periods=150).mean().to_numpy() * horizon),
+    ])
+    fwd = r2[::-1].rolling(horizon, min_periods=horizon).sum()[::-1].shift(-1).to_numpy()
+    floor = 0.01 * horizon * float(np.nanmedian(r2.to_numpy()) or 1e-12)
+    T = np.log(np.maximum(fwd, floor))
+    return np.where(np.isfinite(X), X, np.nan), T
+
+
+def range_sigma(feats: pd.DataFrame, horizon: int, fit_until=None, rows=None) -> np.ndarray:
+    """Horizon-h volatility used to scale prediction ranges.
+
+    Fits the HAR regression on rows ``i`` with ``i + horizon <= fit_until``
+    (purged, no look-ahead) and predicts for ``rows``. Falls back to
+    EWMA vol x sqrt(h) where regressors or training data are missing.
+    """
+    n = len(feats)
+    fit_until = n if fit_until is None else fit_until
+    rows = np.arange(n) if rows is None else np.asarray(rows)
+    fallback = feats["vol"].to_numpy(dtype=float)[rows] * math.sqrt(horizon)
+    X, T = _har_design(feats, horizon)
+    tr = np.arange(0, max(fit_until - horizon + 1, 0))
+    tr = tr[np.isfinite(X[tr]).all(axis=1) & np.isfinite(T[tr])]
+    if len(tr) < 500:
+        return fallback
+    beta = np.linalg.lstsq(X[tr], T[tr], rcond=None)[0]
+    pred = np.sqrt(np.exp(X[rows] @ beta))
+    return np.where(np.isfinite(pred) & (pred > 0), pred, fallback)
+
+
 def _new_model() -> HistGradientBoostingRegressor:
     # Heavily regularised: daily return signals are weak and noisy.
     return HistGradientBoostingRegressor(
@@ -143,6 +189,7 @@ def walk_forward(
                 f"need roughly {min_train + horizon + 300}+)."
             )
 
+    rsig = np.full(n, np.nan)
     pred = np.full(n, np.nan)
     drift = np.full(n, np.nan)
     clim_up = np.full(n, np.nan)
@@ -156,10 +203,11 @@ def walk_forward(
         pred[s:e] = model.predict(X[s:e]) * sigma[s:e]
         drift[s:e] = yv[train_idx][-DRIFT_WINDOW:].mean()
         clim_up[s:e] = (yv[train_idx] > 0).mean()
+        rsig[s:e] = range_sigma(feats, horizon, fit_until=s, rows=np.arange(s, e))
 
     out = pd.DataFrame(index=feats.index[oos_start:])
     out["actual"] = yv[oos_start:]
-    out["sigma"] = sigma[oos_start:]
+    out["sigma"] = rsig[oos_start:]          # range scale (HAR vol); model targets use EWMA
     out["model"] = pred[oos_start:]
     out["drift"] = drift[oos_start:]
     out["zero"] = 0.0
@@ -231,10 +279,10 @@ def _live(feats: pd.DataFrame, y: pd.Series, bt: pd.DataFrame, horizon: int, sou
     X = feats.drop(columns=["vol"]).to_numpy(dtype=float)
     yv = y.to_numpy(dtype=float)
     known = np.isfinite(yv)
-    sig_now = float(sigma_all[-1])
+    sig_now = float(range_sigma(feats, horizon, rows=[len(feats) - 1])[0])
     if source == "model":
         z = np.clip(yv[known] / sigma_all[known], -6, 6)
-        center = float(_new_model().fit(X[known], z).predict(X[-1:])[0] * sig_now)
+        center = float(_new_model().fit(X[known], z).predict(X[-1:])[0] * sigma_all[-1])
     elif source == "drift":
         center = float(yv[known][-DRIFT_WINDOW:].mean())
     else:

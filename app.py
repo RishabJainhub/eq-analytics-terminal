@@ -1,22 +1,21 @@
 import streamlit as st
 import plotly.graph_objects as go
-import plotly.express as px
-import json, os, re, time
+import json, logging, os, re, time
 import pandas as pd
 import numpy as np
 import sqlite3
-import yfinance as yf
-import requests
-import urllib3
 from huggingface_hub import InferenceClient
 from pydantic import BaseModel, field_validator, Field
 from typing import List
-import torch
-import torch.nn as nn
 from fpdf import FPDF
-import base64
-import random
-import textwrap
+
+from forecasting import ASSETS, INDIA_ASSETS, DataUnavailable, equity_spec, fetch_history, load_asset, run_forecast
+from forecasting.plots import backtest_chart, fan_chart, ratio_chart
+from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
+from pilot import ui as pilot_ui
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('nexus.app')
 
 # Polyfill for st.html in older Streamlit versions
 # Strips ALL leading whitespace per line to prevent markdown code-block rendering
@@ -254,6 +253,10 @@ st.html('''
 </div>
 '''  )
 
+# Private pilot: require a personal access code when [access] secrets are configured.
+PILOT_USER = pilot_ui.require_access()
+pilot_ui.render_user_bar(PILOT_USER)
+
 # ─────────────────────────────────────────────
 # ENVIRONMENT & STATE
 # ─────────────────────────────────────────────
@@ -344,11 +347,6 @@ if not st.session_state.macro_db:
     if db_data:
         st.session_state.macro_db.update(db_data)
 
-# Load simulated universe once
-if not st.session_state.macro_db and os.path.exists('macro_universe.json'):
-    with open('macro_universe.json', 'r') as f:
-        st.session_state.macro_db = json.load(f)
-
 # ─────────────────────────────────────────────
 # PYDANTIC MODELS
 # ─────────────────────────────────────────────
@@ -389,27 +387,27 @@ class AnalystBrief(BaseModel):
     analyst_verdict: str
     wacc: float = Field(description="Weighted Average Cost of Capital (WACC) as a decimal (e.g. 0.08). MUST be unique to this company based on risk profile.")
     growth_rate: float = Field(description="Terminal growth rate as a decimal (e.g. 0.025). MUST be unique based on company maturity.")
-    fcf_base: float = Field(description="Base Free Cash Flow in MILLIONS USD. MUST extract or estimate exactly for this specific company. Do NOT default to 5000.")
+    fcf_base: float = Field(description="Base Free Cash Flow in MILLIONS of the company's reporting currency. MUST extract or estimate exactly for this specific company. Do NOT default to 5000.")
+    # Set from market data after generation (not by the LLM). Amounts (fcf_base, DCF) are in this currency.
+    currency: str = "USD"
 
 # ─────────────────────────────────────────────
 # BACKEND: INGESTION & LLM
 # ─────────────────────────────────────────────
 
 import urllib.request
+import urllib.error
+import urllib.parse
 import ssl
 
+# TLS certificates are verified. Set NEXUS_INSECURE_SSL=1 only on a machine whose
+# network intercepts TLS and whose CA bundle Python cannot find.
 _YF_SSL_CTX = ssl.create_default_context()
-_YF_SSL_CTX.check_hostname = False
-_YF_SSL_CTX.verify_mode = ssl.CERT_NONE
+if os.environ.get('NEXUS_INSECURE_SSL') == '1':
+    _YF_SSL_CTX.check_hostname = False
+    _YF_SSL_CTX.verify_mode = ssl.CERT_NONE
 _YF_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
-def get_yf_session():
-    """Legacy helper — still used as fallback."""
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-    session = requests.Session()
-    session.verify = False
-    session.headers.update({"User-Agent": _YF_UA})
-    return session
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _get_yahoo_crumb():
@@ -480,7 +478,6 @@ def yahoo_modules(ticker, modules="defaultKeyStatistics"):
 
 def yahoo_search(query):
     """Search for a ticker by company name."""
-    import urllib.parse
     encoded = urllib.parse.quote(query)
     url = f"https://query2.finance.yahoo.com/v1/finance/search?q={encoded}&quotesCount=5&newsCount=0"
     req = urllib.request.Request(url, headers={'User-Agent': _YF_UA, 'Accept': '*/*'})
@@ -514,7 +511,8 @@ def resolve_ticker(query):
             
             # 2. Major global exchanges (US + International)
             major_exchanges = ('NMS', 'NYQ', 'NGM', 'PCX', 'BTS', 'NAS', 'LSE', 'NSI', 'BSE', 'JPX', 'HKG', 'TOR', 'FRA', 'ASX', 'EBS', 'PAR', 'AMS')
-            for q in results:
+            # Prefer NSE listings over BSE (Yahoo's BSE histories are often sparse).
+            for q in sorted(results, key=lambda r: r.get('exchange') == 'BSE'):
                 if q.get('exchange', '') in major_exchanges and q.get('quoteType') == 'EQUITY':
                     symbol = q.get('symbol', '')
                     name = q.get('longname') or q.get('shortname') or symbol
@@ -551,7 +549,9 @@ def fetch_company_context(ticker):
                     info = {
                         'regularMarketPrice': meta.get('regularMarketPrice'),
                         'longName': meta.get('longName') or meta.get('shortName') or ticker,
-                        'marketCap': meta.get('regularMarketPrice') * meta.get('regularMarketVolume', 0) if meta.get('regularMarketPrice') else 0
+                        # Chart metadata has no shares outstanding, so market cap is unknown here.
+                        'marketCap': None,
+                        'currency': meta.get('currency'),
                     }
                     # Grab sector/industry from search API since chart meta lacks it
                     s_res = yahoo_search(ticker)
@@ -564,7 +564,8 @@ def fetch_company_context(ticker):
                 pass
                 
         if not info or not info.get('regularMarketPrice'):
-            return None, None, None
+            return None, None, None, None
+        cur = (info.get('currency') or 'USD').upper()
         
         # Basic info
         name = info.get('longName') or info.get('shortName') or ticker
@@ -576,7 +577,8 @@ def fetch_company_context(ticker):
         
         ctx = f"COMPANY: {name} ({ticker})\n"
         ctx += f"SECTOR: {sector} | INDUSTRY: {industry}\n"
-        ctx += f"COUNTRY: {country} | EMPLOYEES: {employees}\n\n"
+        ctx += f"COUNTRY: {country} | EMPLOYEES: {employees}\n"
+        ctx += f"REPORTING CURRENCY: {cur} (all amounts below are in {cur})\n\n"
         ctx += f"BUSINESS DESCRIPTION:\n{summary}\n\n"
         
         # Key metrics from quote data
@@ -604,7 +606,7 @@ def fetch_company_context(ticker):
                 if isinstance(v, float) and 0 < abs(v) < 1:
                     ctx += f"  {k}: {v:.2%}\n"
                 elif isinstance(v, (int, float)) and abs(v) > 1e6:
-                    ctx += f"  {k}: ${v/1e9:.2f}B\n" if abs(v) >= 1e9 else f"  {k}: ${v/1e6:.1f}M\n"
+                    ctx += f"  {k}: {cur} {v/1e9:.2f}B\n" if abs(v) >= 1e9 else f"  {k}: {cur} {v/1e6:.1f}M\n"
                 else:
                     ctx += f"  {k}: {v}\n"
         
@@ -631,20 +633,20 @@ def fetch_company_context(ticker):
                 closes_raw = result[0].get('indicators', {}).get('quote', [{}])[0].get('close', [])
                 valid = [c for c in closes_raw if c is not None]
                 if len(valid) > 20:
-                    ctx += f"\nPRICE PERFORMANCE:\n"
-                    ctx += f"  Current: ${valid[-1]:.2f}\n"
-                    ctx += f"  1-Year Ago: ${valid[0]:.2f}\n"
+                    ctx += "\nPRICE PERFORMANCE:\n"
+                    ctx += f"  Current: {cur} {valid[-1]:.2f}\n"
+                    ctx += f"  1-Year Ago: {cur} {valid[0]:.2f}\n"
                     ctx += f"  1-Year Return: {((valid[-1] - valid[0]) / valid[0] * 100):.1f}%\n"
-                    ctx += f"  1-Year High: ${max(valid):.2f}\n"
-                    ctx += f"  1-Year Low: ${min(valid):.2f}\n"
+                    ctx += f"  1-Year High: {cur} {max(valid):.2f}\n"
+                    ctx += f"  1-Year Low: {cur} {min(valid):.2f}\n"
         except Exception:
             pass
         
-        return name, sector, ctx
-    except Exception as e:
-        return None, None, None
+        return name, sector, ctx, cur
+    except Exception:
+        return None, None, None, None
 
-def prompt_live(cn, sector, ctx):
+def prompt_live(cn, sector, ctx, cur='USD'):
     """Build LLM prompt using live financial data context."""
     p = 'You are a Senior Equity Research Analyst for a top-tier investment bank.\n'
     p += f'Analyze {cn} using the live financial data provided. Return ONLY valid JSON matching this schema exactly.\n'
@@ -661,7 +663,7 @@ def prompt_live(cn, sector, ctx):
     p += '  "analyst_verdict":"1 sentence decisive verdict with price target reasoning",\n'
     p += '  "wacc": 0.08, "growth_rate": 0.03, "fcf_base": 5000\n'
     p += '}\n'
-    p += 'IMPORTANT: fcf_base must be the ACTUAL Free Cash Flow in MILLIONS USD from the data. Do NOT default to 5000.\n'
+    p += f'IMPORTANT: fcf_base must be the ACTUAL Free Cash Flow in MILLIONS of {cur} (the reporting currency) from the data. Do NOT default to 5000.\n'
     p += 'IMPORTANT: wacc and growth_rate must reflect THIS specific company, not generic defaults.\n'
     p += 'IMPORTANT: All scores (1-10) and financial_highlights must use REAL numbers from the data below.\n'
     p += f'=== LIVE FINANCIAL DATA ===\n{ctx[:5000]}\n'
@@ -675,7 +677,7 @@ def run_llm_live(ticker, prog):
         st.error(f"Could not fetch data for ticker '{ticker}'. Please check the ticker symbol.")
         return None, None
     
-    name, sector, ctx = result
+    name, sector, ctx, cur = result
     prog(0.3, f'Retrieved {len(ctx)} chars of financial context for {name}...')
     prog(0.5, 'Synthesizing with Llama-3.1-8B...')
     
@@ -685,7 +687,7 @@ def run_llm_live(ticker, prog):
         try:
             r = cl.chat.completions.create(
                 model='meta-llama/Llama-3.1-8B-Instruct',
-                messages=[{'role': 'user', 'content': prompt_live(name, sector, ctx)}],
+                messages=[{'role': 'user', 'content': prompt_live(name, sector, ctx, cur)}],
                 max_tokens=2500, temperature=0.1
             )
             raw = r.choices[0].message.content.strip()
@@ -696,6 +698,7 @@ def run_llm_live(ticker, prog):
             if not m:
                 raise ValueError("No valid JSON block detected from LLM.")
             b = AnalystBrief(**json.loads(m.group()))
+            b.currency = cur
             prog(0.9, 'Validated Schema ✓')
             return b, sector
         except Exception as e:
@@ -749,7 +752,8 @@ def fetch_live_data(ticker):
                         # Chart meta doesn't have shares outstanding. Never calculate Price * Volume.
                         'marketCap': 'N/A',
                         'fiftyTwoWeekHigh': meta.get('fiftyTwoWeekHigh', 'N/A'),
-                        'fiftyTwoWeekLow': meta.get('fiftyTwoWeekLow', 'N/A')
+                        'fiftyTwoWeekLow': meta.get('fiftyTwoWeekLow', 'N/A'),
+                        'currency': meta.get('currency'),
                     }
             except Exception:
                 pass
@@ -773,7 +777,7 @@ def fetch_live_data(ticker):
         # Tertiary Fallback for missing metrics via Finviz (highly structured table)
         if not market_cap or str(market_cap) == 'N/A' or not pe_ratio or str(pe_ratio) == 'N/A' or str(beta) == 'N/A' or str(ev_ebitda) == 'N/A':
             try:
-                import urllib.request, re, gzip
+                import gzip
                 url = f'https://finviz.com/quote.ashx?t={ticker}'
                 req = urllib.request.Request(url, headers={
                     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -782,7 +786,7 @@ def fetch_live_data(ticker):
                     'Accept-Encoding': 'gzip, deflate',
                     'Connection': 'keep-alive'
                 })
-                with urllib.request.urlopen(req, timeout=5) as r:
+                with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=5) as r:
                     html = r.read()
                     if r.info().get('Content-Encoding') == 'gzip':
                         html = gzip.decompress(html)
@@ -804,7 +808,7 @@ def fetch_live_data(ticker):
                         m = re.search(r'>EV/EBITDA.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
                         if m: ev_ebitda = m.group(1)
             except Exception as e:
-                print(f"Finviz Scraper Failed: {e}")
+                log.warning("Finviz fallback failed for %s: %s", ticker, e)
                 pass
         
         # Quaternary Fallback: yfinance library (handles Yahoo auth automatically, works for ALL tickers)
@@ -832,7 +836,7 @@ def fetch_live_data(ticker):
                             v = yinfo.get('enterpriseToEbitda')
                             if v: ev_ebitda = v
             except Exception as e:
-                print(f"yfinance Fallback Failed: {e}")
+                log.warning("yfinance fallback failed for %s: %s", ticker, e)
                 pass
                 
         return {
@@ -844,191 +848,133 @@ def fetch_live_data(ticker):
             'week52_low': info.get('fiftyTwoWeekLow', 'N/A'),
             'dividend_yield': info.get('dividendYield', 'N/A'),
             'beta': beta,
+            'currency': (info.get('currency') or 'USD').upper(),
         }
     except Exception:
         return None
 
 # ─────────────────────────────────────────────
-# GRU DEEP LEARNING SIGNAL ENGINE
+# VALIDATED FORECAST ENGINE (see forecasting/ package)
 # ─────────────────────────────────────────────
-class GRUModel(nn.Module):
-    def __init__(self, input_size=1, hidden_size=32, num_layers=1, output_size=1):
-        super(GRUModel, self).__init__()
-        self.hidden_size = hidden_size
-        self.num_layers = num_layers
-        self.gru = nn.GRU(input_size, hidden_size, num_layers, batch_first=True)
-        self.fc = nn.Linear(hidden_size, output_size)
-    
-    def forward(self, x):
-        h0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size)
-        out, _ = self.gru(x, h0)
-        out = self.fc(out[:, -1, :])
-        return out
+FORECAST_HORIZONS = {"1 day": 1, "1 week": 5, "2 weeks": 10, "1 month": 20}
 
-@st.cache_data(ttl=900, show_spinner=False)
-def run_gru_prediction(ticker, lookback=60, forecast_days=10, epochs=50):
-    """Train a GRU on 1 year of daily closes and forecast forward."""
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_history(symbol):
+    return fetch_history(symbol)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_panel(spec):
+    return load_asset(spec, fetch=cached_history)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_forecast(spec, horizon):
+    return run_forecast(spec, horizon, panel=cached_panel(spec))
+
+
+def _stat_cards(cards):
+    """cards: list of (label, value, sub, color)."""
+    cells = ''.join(
+        f'<div style="flex:1; min-width:150px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); '
+        f'border-radius:16px; padding:18px; text-align:center;">'
+        f'<div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">{label}</div>'
+        f'<div style="font-size:20px; color:{color}; font-weight:800; letter-spacing:-0.5px;">{value}</div>'
+        f'<div style="font-size:11px; color:#71717a; margin-top:6px;">{sub}</div></div>'
+        for label, value, sub, color in cards
+    )
+    st.html(f'<div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;">{cells}</div>')
+
+
+def render_forecast_panel(spec, key, color='#fbbf24'):
+    """Validated probabilistic forecast: horizon picker, cone, verdict, backtest scorecard."""
+    label = st.radio("Forecast horizon", list(FORECAST_HORIZONS), index=1, horizontal=True, key=f"h_{key}")
+    horizon = FORECAST_HORIZONS[label]
     try:
-        import datetime
-        
-        # Use centralized chart API
-        data = yahoo_chart(ticker, range_str='1y', interval='1d')
-        result = data.get('chart', {}).get('result', [])
-        if not result:
-            raise ValueError(f"No chart data for {ticker}")
-        
-        timestamps = result[0].get('timestamp', [])
-        closes_raw = result[0].get('indicators', {}).get('quote', [{}])[0].get('close', [])
-        
-        valid_data = [(ts, c) for ts, c in zip(timestamps, closes_raw) if c is not None]
-        if len(valid_data) < lookback + 20:
-            raise ValueError("Insufficient trading days")
-        
-        timestamps, closes_raw = zip(*valid_data)
-        dates = [datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).date() for ts in timestamps]
-        df = pd.DataFrame({'Close': closes_raw}, index=pd.DatetimeIndex(dates))
-        
-        closes = df['Close'].values.astype(float)
-        
-        # Normalize
-        min_p, max_p = closes.min(), closes.max()
-        price_range = max_p - min_p
-        if price_range == 0:
-            return None
-        scaled = (closes - min_p) / price_range
-        
-        # Build sliding-window sequences
-        X, y = [], []
-        for i in range(lookback, len(scaled)):
-            X.append(scaled[i - lookback:i])
-            y.append(scaled[i])
-        
-        X = torch.FloatTensor(np.array(X)).unsqueeze(-1)  # (N, lookback, 1)
-        y = torch.FloatTensor(np.array(y)).unsqueeze(-1)  # (N, 1)
-        
-        # Train / val split (80/20)
-        split = int(len(X) * 0.8)
-        X_train, y_train = X[:split], y[:split]
-        
-        # Build and train model
-        model = GRUModel(input_size=1, hidden_size=32, num_layers=1, output_size=1)
-        criterion = nn.MSELoss()
-        optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
-        
-        model.train()
-        for epoch in range(epochs):
-            output = model(X_train)
-            loss = criterion(output, y_train)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-        
-        # Forecast forward
-        model.eval()
-        with torch.no_grad():
-            last_seq = torch.FloatTensor(scaled[-lookback:]).unsqueeze(0).unsqueeze(-1)
-            predictions_scaled = []
-            current_seq = last_seq.clone()
-            
-            for _ in range(forecast_days):
-                pred = model(current_seq)
-                predictions_scaled.append(pred.item())
-                # Slide window: drop first, append prediction
-                new_val = pred.unsqueeze(0)  # (1, 1, 1)
-                current_seq = torch.cat([current_seq[:, 1:, :], new_val], dim=1)
-        
-        # Denormalize
-        predicted_prices = [p * price_range + min_p for p in predictions_scaled]
-        last_actual = float(closes[-1])
-        pred_final = predicted_prices[-1]
-        
-        # Determine signal
-        pct_change = ((pred_final - last_actual) / last_actual) * 100
-        if pct_change > 1.5:
-            signal = 'BULLISH'
-        elif pct_change < -1.5:
-            signal = 'BEARISH'
-        else:
-            signal = 'NEUTRAL'
-        
-        # Confidence (inverse of normalized loss variance, capped 60-95%)
-        val_pred = model(X[split:])
-        val_loss = criterion(val_pred, y[split:]).item()
-        confidence = max(60, min(95, int((1 - val_loss * 10) * 100)))
-        
-        # Build date index for forecast
-        last_date = df.index[-1]
-        forecast_dates = pd.bdate_range(start=last_date + pd.Timedelta(days=1), periods=forecast_days)
-        
-        return {
-            'hist_dates': df.index[-60:].tolist(),
-            'hist_prices': closes[-60:].tolist(),
-            'forecast_dates': forecast_dates.tolist(),
-            'forecast_prices': predicted_prices,
-            'signal': signal,
-            'confidence': confidence,
-            'pct_change': round(pct_change, 2),
-            'last_price': last_actual,
-            'pred_price': round(pred_final, 2),
-        }
-    except Exception as e:
-        import traceback
-        error_msg = f"GRU Failed: {type(e).__name__} - {str(e)}\n{traceback.format_exc()}"
-        st.session_state["gru_last_error"] = error_msg
+        with st.spinner(f"Backtesting and forecasting {spec.name} ({label})..."):
+            res = cached_forecast(spec, horizon)
+    except (DataUnavailable, ValueError) as exc:
+        st.warning(f"Forecast unavailable for {spec.name}: {exc}")
         return None
 
-def c_gru_forecast_chart(gru_data):
-    """Build a Plotly chart showing historical prices + GRU forecast."""
-    fig = go.Figure()
-    
-    # Historical prices
-    fig.add_trace(go.Scatter(
-        x=gru_data['hist_dates'], y=gru_data['hist_prices'],
-        mode='lines', name='Actual Price',
-        line=dict(color='#3b82f6', width=2)
-    ))
-    
-    # Forecast line
-    signal_color = '#10b981' if gru_data['signal'] == 'BULLISH' else '#ef4444' if gru_data['signal'] == 'BEARISH' else '#fbbf24'
-    
-    # Connect forecast to last actual price
-    connect_dates = [gru_data['hist_dates'][-1]] + gru_data['forecast_dates']
-    connect_prices = [gru_data['hist_prices'][-1]] + gru_data['forecast_prices']
-    
-    fig.add_trace(go.Scatter(
-        x=connect_dates, y=connect_prices,
-        mode='lines+markers', name=f'GRU Forecast ({gru_data["signal"]})',
-        line=dict(color=signal_color, width=2, dash='dot'),
-        marker=dict(size=4, color=signal_color)
-    ))
-    
-    # Confidence band (±2%)
-    upper = [p * 1.02 for p in gru_data['forecast_prices']]
-    lower = [p * 0.98 for p in gru_data['forecast_prices']]
-    
-    fig.add_trace(go.Scatter(
-        x=gru_data['forecast_dates'] + gru_data['forecast_dates'][::-1],
-        y=upper + lower[::-1],
-        fill='toself', fillcolor=f'rgba({",".join(str(int(signal_color.lstrip("#")[i:i+2], 16)) for i in (0, 2, 4))}, 0.1)',
-        line=dict(color='rgba(0,0,0,0)'), showlegend=False, name='Confidence Band'
-    ))
-    
-    # Vertical divider line
-    fig.add_vline(x=gru_data['hist_dates'][-1], line_dash="dash", line_color="#374151", line_width=1)
-    fig.add_annotation(x=gru_data['hist_dates'][-1], y=max(gru_data['hist_prices']),
-                       text="TODAY", showarrow=False, font=dict(size=10, color='#6b7280'), yshift=15)
-    
-    fig.update_layout(
-        **BASE_CHART,
-        title=dict(text="GRU NEURAL NETWORK PRICE FORECAST", font=dict(color='#e5e7eb', size=14)),
-        height=350,
-        margin=dict(l=0, r=0, t=40, b=0),
-        yaxis=dict(gridcolor='#1f2937', title=dict(text='Price ($)', font=dict(size=11))),
-        xaxis=dict(gridcolor='#1f2937'),
-        legend=dict(bgcolor='rgba(0,0,0,0)', font=dict(size=10), orientation='h', yanchor='bottom', y=1.02, xanchor='right', x=1),
-        hovermode='x'
+    m = res.metrics
+    q = res.price_quantiles
+
+    def fp(v):
+        return f"{v:,.2f}" if spec.unit == "index points" else fmt_price(v, spec.currency)
+
+    med_chg = q[0.5] / res.last_price - 1
+    edge_color = '#10b981' if res.has_edge else '#fbbf24'
+    src_name = {"model": "ML model", "drift": "Trend baseline", "zero": "No-change baseline"}[res.source]
+    _stat_cards([
+        ("LAST CLOSE", fp(res.last_price), res.as_of.strftime('%d %b %Y'), '#ffffff'),
+        (f"MEDIAN IN {label.upper()}", fp(q[0.5]), f"{med_chg:+.2%}", color),
+        ("80% RANGE", f"{fp(q[0.1])} – {fp(q[0.9])}",
+         f"{q[0.1] / res.last_price - 1:+.1%} / {q[0.9] / res.last_price - 1:+.1%}", '#e5e7eb'),
+        ("P(HIGHER)", f"{res.p_up:.0%}", f"after {label}", '#10b981' if res.p_up >= 0.5 else '#ef4444'),
+        ("VOLATILITY (ANN.)", f"{res.daily_vol * np.sqrt(252):.1%}", "EWMA, λ = 0.94", '#a78bfa'),
+    ])
+    st.html(
+        f'<div style="border-left:3px solid {edge_color}; background:{edge_color}10; border-radius:10px; '
+        f'padding:14px 18px; margin-bottom:16px; color:#d4d4d8; font-size:14px; line-height:1.6;">'
+        f'<b style="color:{edge_color};">{"PREDICTIVE EDGE CONFIRMED" if res.has_edge else "NO PROVEN EDGE: RANGE FORECAST"}</b>'
+        f' · source: {src_name}<br>{res.verdict}</div>'
     )
-    return fig
+    st.plotly_chart(fan_chart(res, color=color), width="stretch", key=f"fan_{key}_{horizon}")
+    age_days = (pd.Timestamp.now().normalize() - res.as_of.normalize()).days
+    if age_days > 4:
+        st.warning(f"Latest price data is from {res.as_of:%d %b %Y} ({age_days} days old). Yahoo Finance may be "
+                   "delayed or blocking requests; treat this forecast as stale.")
+    for note in res.notes:
+        st.caption(note)
+    tr_note = pilot_ui.track_record_caption(spec.key, horizon)
+    if tr_note:
+        st.caption(tr_note)
+
+    with st.expander("📊 Backtest scorecard (out-of-sample)", expanded=False):
+        if m.get("n_eval", 0) < 60:
+            st.info("Not enough out-of-sample data to score this horizon.")
+        else:
+            rows = {
+                "Mean abs. error of return": [f"{m['mae_model']:.2%}", f"{m['mae_drift']:.2%}", f"{m['mae_zero']:.2%}"],
+                "Direction hit rate": [f"{m['hit_model']:.1%}", f"{m['hit_drift']:.1%}", "—"],
+                "80% range coverage": [f"{m['cov80_model']:.1%}", f"{m['cov80_drift']:.1%}", f"{m['cov80_zero']:.1%}"],
+                "90% range coverage": [f"{m['cov90_model']:.1%}", f"{m['cov90_drift']:.1%}", f"{m['cov90_zero']:.1%}"],
+                "Avg. 80% range width": [f"{m['width80_model']:.2%}", f"{m['width80_drift']:.2%}", f"{m['width80_zero']:.2%}"],
+                "Brier score, P(up) (lower is better)": [f"{m['brier_model']:.4f}", f"{m['brier_drift']:.4f}", f"{m['brier_zero']:.4f}"],
+            }
+            st.dataframe(pd.DataFrame(rows, index=["ML model", "Trend baseline", "No-change"]).T, width="stretch")
+            st.caption(
+                f"Test window {m['eval_start']:%d %b %Y} – {m['eval_end']:%d %b %Y} ({m['n_eval']} forecasts, "
+                f"≈{m['n_eval'] // horizon} non-overlapping). Model vs best baseline: MAE skill {m['mae_skill']:+.2%}, "
+                f"Diebold-Mariano p = {m['dm_p']:.3f}. Earlier window skill: {m['stability_skill']:+.2%}. "
+                f"Up-move base rate {m['up_rate']:.1%}."
+            )
+            st.plotly_chart(backtest_chart(res, color=color), width="stretch", key=f"bt_{key}_{horizon}")
+            st.caption("Each band is the 80% range forecast made "
+                       f"{label} earlier; red points are outcomes that fell outside it.")
+
+    with st.expander("ℹ️ How this forecast works"):
+        st.markdown(
+            "- **Model:** gradient-boosted trees (scikit-learn) on volatility-scaled momentum, trend, mean-reversion, "
+            "volatility-regime and macro-driver features (US dollar index, 10Y yield, VIX, S&P 500; the other metal and "
+            "the gold/silver ratio for metals; NIFTY 50, India VIX and USD/INR for Indian assets). Every feature uses only data available on the forecast day.\n"
+            "- **Walk-forward backtest:** the model is refit every quarter on all prior data (purged so no training "
+            "target overlaps the test period) and scored on the last ~3 years it never saw, plus an earlier ~3-year "
+            "window as a stability check.\n"
+            "- **Baselines:** a no-change random walk and a random walk with the 10-year average drift. The model's "
+            "forecast is only used if it beats the best baseline significantly (Diebold-Mariano, 5%) **and** in the "
+            "earlier window. Otherwise the baseline is shown. For liquid markets this is the usual outcome.\n"
+            "- **Ranges and P(higher):** split-conformal, from the past ~6 years of out-of-sample errors scaled by "
+            "current volatility. The scorecard shows how often past ranges actually contained the outcome.\n"
+            "- Metals use continuous front-month futures (COMEX `GC=F`, `SI=F`), which can jump at contract rolls. "
+            "INR metal prices are COMEX × USD/INR (international parity, excluding import duty and GST).\n"
+            "- For Indian assets, US-market drivers are lagged one day, because US markets close after India.\n\n"
+            "*Statistical forecasts, not investment advice.*"
+        )
+    return res
+
 
 def _sanitize_text(text):
     """Replace Unicode chars that fpdf/latin-1 can't encode."""
@@ -1046,64 +992,67 @@ def generate_report_pdf(brief, ticker, pv=None):
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font('Helvetica', 'B', 20)
-    pdf.cell(0, 12, _sanitize_text(f'NEXUS EQUITY TERMINAL - {ticker}'), ln=True)
+    pdf.cell(0, 12, _sanitize_text(f'NEXUS EQUITY TERMINAL - {ticker}'), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
-    pdf.cell(0, 8, _sanitize_text(f'Sector: {brief.sector} | Fiscal Year: {brief.fiscal_year}'), ln=True)
+    pdf.cell(0, 8, _sanitize_text(f'Sector: {brief.sector} | Fiscal Year: {brief.fiscal_year}'), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'ANALYST VERDICT', ln=True)
+    pdf.cell(0, 8, 'ANALYST VERDICT', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
     pdf.multi_cell(0, 6, _sanitize_text(brief.analyst_verdict))
     pdf.ln(3)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'BUSINESS MODEL', ln=True)
+    pdf.cell(0, 8, 'BUSINESS MODEL', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
     pdf.multi_cell(0, 6, _sanitize_text(brief.business_model))
     pdf.ln(3)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'COMPETITIVE SCORES', ln=True)
+    pdf.cell(0, 8, 'COMPETITIVE SCORES', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
-    pdf.cell(0, 6, f'Innovation: {brief.competitive_scores.innovation}/10  |  Market Position: {brief.competitive_scores.market_position}/10  |  Financial Health: {brief.competitive_scores.financial_health}/10  |  Risk: {brief.competitive_scores.risk_profile}/10', ln=True)
+    pdf.cell(0, 6, f'Innovation: {brief.competitive_scores.innovation}/10  |  Market Position: {brief.competitive_scores.market_position}/10  |  Financial Health: {brief.competitive_scores.financial_health}/10  |  Risk: {brief.competitive_scores.risk_profile}/10', new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'BULL CASE', ln=True)
+    pdf.cell(0, 8, 'BULL CASE', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
     pdf.multi_cell(0, 6, _sanitize_text(brief.bull_case))
     pdf.ln(2)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'BEAR CASE', ln=True)
+    pdf.cell(0, 8, 'BEAR CASE', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
     pdf.multi_cell(0, 6, _sanitize_text(brief.bear_case))
     pdf.ln(3)
     
     if pv:
         pdf.set_font('Helvetica', 'B', 13)
-        pdf.cell(0, 8, 'DCF VALUATION', ln=True)
+        pdf.cell(0, 8, 'DCF VALUATION', new_x="LMARGIN", new_y="NEXT")
         pdf.set_font('Helvetica', '', 10)
-        pdf.cell(0, 6, f'WACC: {brief.wacc:.1%}  |  Growth: {brief.growth_rate:.1%}  |  Base FCF: ${brief.fcf_base:,.0f}M', ln=True)
-        pdf.cell(0, 6, f'Estimated Intrinsic Value: ${pv:,.0f}M', ln=True)
+        cur = getattr(brief, 'currency', 'USD')
+        pdf.cell(0, 6, f'WACC: {brief.wacc:.1%}  |  Growth: {brief.growth_rate:.1%}  |  Base FCF: {fmt_money_m(brief.fcf_base, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6, f'Estimated Intrinsic Value: {fmt_money_m(pv, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
     
     pdf.ln(6)
     pdf.set_font('Helvetica', 'I', 8)
-    pdf.multi_cell(0, 5, 'Disclaimer: This report was generated by an AI system using RAG + Llama-3.1. Outputs are probabilistic and must be independently verified. Not investment advice.')
+    pdf.multi_cell(0, 5, 'Disclaimer: This report was generated by an AI system (Llama-3.1) from live market data. Outputs are probabilistic and must be independently verified. Not investment advice.')
     
-    return pdf.output(dest='S').encode('latin-1')
+    out = pdf.output()
+    # fpdf2 returns bytes/bytearray; legacy PyFPDF 1.7 returned a latin-1 str.
+    return out.encode('latin-1') if isinstance(out, str) else bytes(out)
 
 # ─────────────────────────────────────────────
 # PLOTTING FUNCTIONS
 # ─────────────────────────────────────────────
 BASE_CHART = dict(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(color='#9ca3af', family='"JetBrains Mono", monospace'))
 
-def c_dcf_sim(vals, tv, pv, years):
+def c_dcf_sim(vals, tv, pv, years, currency='USD'):
     fig = go.Figure()
-    fig.add_trace(go.Bar(x=[f'Year {i}' for i in range(1, years+1)], y=vals, name='Projected Cash Flow', marker_color='#3b82f6', text=[f'${v:,.0f}M' for v in vals], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
-    fig.add_trace(go.Bar(x=['Terminal Value'], y=[tv], name='Terminal Value (Present)', marker_color='#8b5cf6', text=[f'${tv:,.0f}M'], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
-    fig.update_layout(**BASE_CHART, title=dict(text=f"TOTAL ESTIMATED VALUE: ${pv:,.0f}M", font=dict(color='#fbbf24', size=16)), height=400, 
+    fig.add_trace(go.Bar(x=[f'Year {i}' for i in range(1, years+1)], y=vals, name='Projected Cash Flow', marker_color='#3b82f6', text=[fmt_money_m(v, currency) for v in vals], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
+    fig.add_trace(go.Bar(x=['Terminal Value'], y=[tv], name='Terminal Value (Present)', marker_color='#8b5cf6', text=[fmt_money_m(tv, currency)], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
+    fig.update_layout(**BASE_CHART, title=dict(text=f"TOTAL ESTIMATED VALUE: {fmt_money_m(pv, currency)}", font=dict(color='#fbbf24', size=16)), height=400, 
                       margin=dict(l=0, r=0, t=50, b=0), yaxis=dict(gridcolor='#1f2937', zerolinecolor='#374151'), xaxis=dict(gridcolor='#1f2937'),
                       barmode='group')
     return fig
@@ -1151,7 +1100,7 @@ def c_comparison_bars(db):
 # ─────────────────────────────────────────────
 # FRONTEND LAYOUT
 # ─────────────────────────────────────────────
-tabs = st.tabs(["🔍 Search & Analyze", "📊 AI Analysis", "🌍 Market Comparison", "💰 Valuation Model", "🏆 Industry Ranking"])
+tabs = st.tabs(["🔍 Search & Analyze", "📊 AI Analysis", "🌍 Market Comparison", "💰 Valuation Model", "🏆 Industry Ranking", "🥇 Gold & Silver", "🇮🇳 India Markets"])
 
 # --- TAB 1: SEARCH & ANALYZE ---
 with tabs[0]:
@@ -1201,7 +1150,7 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
 <div class="feature-card">
 <div class="f-icon">📈</div>
 <div class="f-title">FORECAST</div>
-<div class="f-desc">Generate DCF valuations and GRU price signals</div>
+<div class="f-desc">DCF valuations and backtested price forecasts</div>
 </div>
 </div>
 </div>
@@ -1221,7 +1170,7 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
         
         col_z, col_b, col_z2 = st.columns([1, 2, 1])
         with col_b:
-            if st.button("Load Demo (50 Companies · All Sectors)", use_container_width=True):
+            if st.button("Load Demo (50 Companies · All Sectors)", width="stretch"):
                 with open(demo_path, 'r') as f:
                     demo_data = json.load(f)
                 for ticker, data in demo_data.items():
@@ -1251,7 +1200,7 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
             key="search_ticker_input"
         )
     with search_col2:
-        analyze_btn = st.button("Analyze", use_container_width=True, type="primary", key="analyze_live_btn")
+        analyze_btn = st.button("Analyze", width="stretch", type="primary", key="analyze_live_btn")
     
     st.html('''
         </div>
@@ -1334,11 +1283,13 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
     
 
 
-    if st.button("🗑️ Clear Database & Reset Workflow"):
+    # Wipes the shared company database for every user, so admins only in pilot mode.
+    if pilot_ui.is_admin(PILOT_USER) and st.button("🗑️ Clear Database & Reset Workflow"):
         with sqlite3.connect(DB_PATH) as conn:
             conn.cursor().execute("DELETE FROM companies")
             conn.commit()
         st.session_state.clear()
+        st.session_state.pilot_user = PILOT_USER    # stay signed in
         st.cache_data.clear()
         st.rerun()
 
@@ -1366,6 +1317,11 @@ with tabs[1]:
         # LIVE MARKET DATA (yfinance)
         live = fetch_live_data(target)
         if live:
+            cs = cur_sym(live.get('currency'))
+            mcap_txt = (f"₹{_indian_group(float(live['market_cap']) / 1e7)} Cr"
+                        if live.get('currency') == 'INR' and isinstance(live['market_cap'], (int, float))
+                        else None)
+
             def fmt_num(v, prefix='', suffix='', decimals=2):
                 if v == 'N/A' or v is None: return 'N/A'
                 try:
@@ -1381,11 +1337,11 @@ with tabs[1]:
             <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">LIVE PRICE</div>
-                    <div style="font-size:20px; color:#10b981; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.5px;">${fmt_num(live['price'], decimals=2)}</div>
+                    <div style="font-size:20px; color:#10b981; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.5px;">{cs}{fmt_num(live['price'], decimals=2)}</div>
                 </div>
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">MARKET CAP</div>
-                    <div style="font-size:20px; color:#ffffff; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.5px;">{fmt_num(live['market_cap'], prefix='$')}</div>
+                    <div style="font-size:20px; color:#ffffff; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.5px;">{mcap_txt or fmt_num(live['market_cap'], prefix=cs)}</div>
                 </div>
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">P/E RATIO</div>
@@ -1397,7 +1353,7 @@ with tabs[1]:
                 </div>
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:12px;">52W RANGE</div>
-                    <div style="font-size:14px; color:#a1a1aa; font-family:'Inter',sans-serif; font-weight:500;">${fmt_num(live['week52_low'], decimals=0)} — ${fmt_num(live['week52_high'], decimals=0)}</div>
+                    <div style="font-size:14px; color:#a1a1aa; font-family:'Inter',sans-serif; font-weight:500;">{cs}{fmt_num(live['week52_low'], decimals=0)} — {cs}{fmt_num(live['week52_high'], decimals=0)}</div>
                 </div>
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">BETA</div>
@@ -1406,72 +1362,9 @@ with tabs[1]:
             </div>
             ''')
         
-        # ── GRU DEEP LEARNING SIGNAL ──
-        with st.spinner('🧠 Training GRU neural network...'):
-            gru_data = run_gru_prediction(target)
-        
-        if gru_data:
-            sig = gru_data['signal']
-            sig_color = '#10b981' if sig == 'BULLISH' else '#ef4444' if sig == 'BEARISH' else '#fbbf24'
-            sig_icon = '▲' if sig == 'BULLISH' else '▼' if sig == 'BEARISH' else '■'
-            arrow = '+' if gru_data['pct_change'] > 0 else ''
-            
-            st.html(f'''
-            <div class="t-panel" style="margin-bottom: 24px; position:relative; overflow:hidden;">
-                <!-- Glowing accent line -->
-                <div style="position:absolute; top:0; left:0; right:0; height:4px; background: linear-gradient(90deg, transparent, {sig_color}, transparent);"></div>
-                
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:24px;">
-                    <div>
-                        <div style="font-size:11px; color:#a1a1aa; font-weight:700; letter-spacing:2px; margin-bottom:8px;">DEEP LEARNING FORECAST</div>
-                        <div style="font-size:24px; color:#ffffff; font-weight:800; font-family:'Inter',sans-serif; letter-spacing:-0.5px;">GRU Neural Network</div>
-                    </div>
-                    <div style="display:flex; gap:16px; align-items:center;">
-                        <div style="text-align:right;">
-                            <div style="font-size:10px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:4px;">CONFIDENCE</div>
-                            <div style="font-size:20px; color:{sig_color}; font-family:'Inter',sans-serif; font-weight:800;">{gru_data['confidence']}%</div>
-                        </div>
-                        <div style="background:{sig_color}15; border:1px solid {sig_color}40; border-radius:12px; padding:10px 20px; display:flex; align-items:center; gap:8px; box-shadow: 0 0 20px {sig_color}20;">
-                            <span style="font-size:18px; color:{sig_color};">{sig_icon}</span>
-                            <span style="font-size:15px; color:{sig_color}; font-weight:800; letter-spacing:1.5px;">{sig}</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div style="display:flex; gap:20px; margin-bottom:12px;">
-                    <div style="flex:1; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px;">
-                        <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">CURRENT PRICE</div>
-                        <div style="font-size:20px; color:#ffffff; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-1px;">${gru_data['last_price']:,.2f}</div>
-                    </div>
-                    <div style="flex:1; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px;">
-                        <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">10-DAY FORECAST</div>
-                        <div style="font-size:20px; color:{sig_color}; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-1px;">${gru_data['pred_price']:,.2f}</div>
-                    </div>
-                    <div style="flex:1; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px;">
-                        <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">PREDICTED MOVE</div>
-                        <div style="font-size:20px; color:{sig_color}; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-1px;">{arrow}{gru_data['pct_change']}%</div>
-                    </div>
-                </div>
-            </div>
-            ''')
-            
-            st.plotly_chart(c_gru_forecast_chart(gru_data), use_container_width=True)
-            
-            with st.expander("ℹ️ How the GRU Signal Works"):
-                st.html('''
-                <div style="font-size: 12px; color: #9ca3af; line-height: 1.8;">
-                    <b style="color: #3b82f6;">Model Architecture:</b> Gated Recurrent Unit (GRU) — a type of recurrent neural network designed for sequential data. Uses 32 hidden units trained on 60-day sliding windows of historical daily closing prices.<br><br>
-                    <b style="color: #3b82f6;">Training:</b> Fetches 1 year of daily price data via Yahoo Finance. The model is trained for 50 epochs with an 80/20 train/validation split using MSE loss and Adam optimizer.<br><br>
-                    <b style="color: #3b82f6;">Signal Logic:</b><br>
-                    • <span style="color:#10b981;">BULLISH</span>: Predicted 10-day price is >1.5% above current price<br>
-                    • <span style="color:#ef4444;">BEARISH</span>: Predicted 10-day price is >1.5% below current price<br>
-                    • <span style="color:#fbbf24;">NEUTRAL</span>: Predicted change is within ±1.5%<br><br>
-                    <b style="color: #3b82f6;">Confidence Score:</b> Derived from inverse validation loss, capped between 60-95%. Higher scores indicate better model fit on held-out data.<br><br>
-                    <span style="color: #6b7280;">⚠️ This is a demonstrator model for academic purposes. It does not constitute financial advice. Real trading signals require ensemble methods, external features, and rigorous backtesting.</span>
-                </div>
-                ''')
-        else:
-            st.error(st.session_state.get("gru_last_error", "GRU Model failed: Not enough historical data or Yahoo Finance network block."))
+        # ── VALIDATED PRICE FORECAST ──
+        st.html('<div class="t-panel-header" style="margin-top:8px;">PRICE FORECAST // WALK-FORWARD VALIDATED</div>')
+        render_forecast_panel(equity_spec(target, b.company_name, getattr(b, 'currency', 'USD')), key=f"eq_{target}", color='#3b82f6')
         
         # Dense Metric Grid
         st.html('<div class="metric-grid">')
@@ -1584,7 +1477,7 @@ with tabs[2]:
             
             rc1, rc2 = st.columns([1, 1])
             with rc1:
-                st.plotly_chart(c_radar_chart(target_t3, scores_flat), use_container_width=True)
+                st.plotly_chart(c_radar_chart(target_t3, scores_flat), width="stretch")
             with rc2:
                 # Interpretation
                 inn_v = scores_flat.get('innovation', 5)
@@ -1617,7 +1510,7 @@ with tabs[2]:
                 
                 if len(compare_targets) >= 2:
                     filtered_db = {k: st.session_state.macro_db[k] for k in compare_targets}
-                    st.plotly_chart(c_comparison_bars(filtered_db), use_container_width=True)
+                    st.plotly_chart(c_comparison_bars(filtered_db), width="stretch")
                 else:
                     st.warning("⚠️ Please select at least 2 companies from the dropdown above to generate the comparison chart.")
             else:
@@ -1655,7 +1548,7 @@ with tabs[2]:
                     ))
                     fig_corr.update_layout(**BASE_CHART, height=400, margin=dict(l=0, r=0, t=20, b=0),
                                             xaxis=dict(side='bottom'), yaxis=dict(autorange='reversed'))
-                    st.plotly_chart(fig_corr, use_container_width=True)
+                    st.plotly_chart(fig_corr, width="stretch")
                     
                     # Interpretation
                     st.html('''
@@ -1682,7 +1575,7 @@ with tabs[3]:
                 • You can override any number and watch the <b>intrinsic value chart update in real-time</b><br>
                 • A bar chart visualizes future cash flows and the terminal value<br><br>
                 <div style="margin-top: 20px; padding: 12px; border: 1px solid #fbbf24; background: rgba(251, 191, 36, 0.1); border-radius: 6px; display: inline-block;">
-                    <b style="color: #fbbf24;">Action Required:</b> Please click the <b>"📄 Upload Reports"</b> tab at the top of the screen to ingest your first report.
+                    <b style="color: #fbbf24;">Action Required:</b> Go to the <b>🔍 Search &amp; Analyze</b> tab and analyse a company (or load the demo).
                 </div>
             </div>
         </div>
@@ -1695,6 +1588,7 @@ with tabs[3]:
         target_dcf = _t4_tickers[_t4_labels.index(_t4_sel)] if _t4_sel in _t4_labels else _t4_tickers[0]
         st.html('</div>')
         b = st.session_state.briefs[target_dcf]
+        _cur = getattr(b, 'currency', 'USD') or 'USD'
         
         dc1, dc2 = st.columns([1, 2])
         with dc1:
@@ -1708,7 +1602,7 @@ with tabs[3]:
             st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">TERMINAL GROWTH RATE</div>')
             g = st.number_input("Growth", min_value=-0.05, max_value=0.10, value=float(b.growth_rate), step=0.005, format="%.3f", label_visibility="collapsed", key=f"g_{target_dcf}", help="The expected perpetual growth rate of the asset after the projection horizon.")
             
-            st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">BASE FCF (MILLIONS)</div>')
+            st.html(f'<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">BASE FCF ({_cur} MILLIONS)</div>')
             fcf = st.number_input("FCF", value=float(b.fcf_base), step=100.0, label_visibility="collapsed", key=f"fcf_{target_dcf}", help="Trailing Twelve Months (TTM) Free Cash Flow baseline.")
             
             st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">PROJECTION HORIZON (YRS)</div>')
@@ -1720,12 +1614,12 @@ with tabs[3]:
             st.html('<div class="t-panel-header">INTRINSIC VALUE MODELER</div>')
             pv, vals = simulate_dcf(fcf, wacc, g, years)
             tv = pv - sum(vals)
-            st.plotly_chart(c_dcf_sim(vals, tv, pv, years), use_container_width=True)
+            st.plotly_chart(c_dcf_sim(vals, tv, pv, years, _cur), width="stretch")
             
             # Plain English Interpretation
             st.html(f'''
             <div style="font-size: 13px; color: #d1d5db; line-height: 1.8; padding: 12px; background: #0a0a0a; border: 1px solid #1f2937; border-radius: 4px; margin-top: 8px;">
-                <b style="color: #fbbf24;">What this means:</b> Based on the current inputs, the AI estimates that <b>{target_dcf}</b> is worth approximately <b style="color: #10b981;">${pv:,.0f}M</b>. 
+                <b style="color: #fbbf24;">What this means:</b> Based on the current inputs, the AI estimates that <b>{target_dcf}</b> is worth approximately <b style="color: #10b981;">{fmt_money_m(pv, _cur)}</b>. 
                 This is calculated by projecting {years} years of future cash flows (blue bars) and adding the present value of all cash flows beyond that horizon (purple bar = Terminal Value). 
                 Try adjusting the sliders on the left to see how different assumptions change the valuation.
             </div>
@@ -1760,31 +1654,31 @@ with tabs[3]:
             
             fig_mc = go.Figure()
             fig_mc.add_trace(go.Histogram(x=mc_results, nbinsx=50, marker_color='#3b82f6', opacity=0.7, name='Simulated Valuations'))
-            fig_mc.add_vline(x=p50, line_dash='dash', line_color='#fbbf24', annotation_text=f'Median: ${p50:,.0f}M', annotation_font_color='#fbbf24')
-            fig_mc.add_vline(x=p5, line_dash='dot', line_color='#ef4444', annotation_text=f'5th %: ${p5:,.0f}M', annotation_font_color='#ef4444')
-            fig_mc.add_vline(x=p95, line_dash='dot', line_color='#10b981', annotation_text=f'95th %: ${p95:,.0f}M', annotation_font_color='#10b981')
+            fig_mc.add_vline(x=p50, line_dash='dash', line_color='#fbbf24', annotation_text=f'Median: {fmt_money_m(p50, _cur)}', annotation_font_color='#fbbf24')
+            fig_mc.add_vline(x=p5, line_dash='dot', line_color='#ef4444', annotation_text=f'5th %: {fmt_money_m(p5, _cur)}', annotation_font_color='#ef4444')
+            fig_mc.add_vline(x=p95, line_dash='dot', line_color='#10b981', annotation_text=f'95th %: {fmt_money_m(p95, _cur)}', annotation_font_color='#10b981')
             fig_mc.update_layout(**BASE_CHART, height=350, margin=dict(l=10, r=10, t=30, b=10),
-                                xaxis=dict(title='Estimated Valuation ($M)', gridcolor='#1f2937'),
+                                xaxis=dict(title=f'Estimated valuation ({_cur} millions)', gridcolor='#1f2937'),
                                 yaxis=dict(title='Frequency', gridcolor='#1f2937'),
                                 showlegend=False)
             
             mc1, mc2 = st.columns([2, 1])
             with mc1:
-                st.plotly_chart(fig_mc, use_container_width=True)
+                st.plotly_chart(fig_mc, width="stretch")
             with mc2:
                 st.html(f'''
                 <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 10px;">
                     <div style="background: #0a0a0a; border: 1px solid #7f1d1d; border-radius: 6px; padding: 16px; text-align: center;">
                         <div style="font-size: 11px; color: #ef4444; font-weight: bold; letter-spacing: 0.5px;">BEARISH SKEW (5th %ile)</div>
-                        <div style="font-size: 26px; color: #ef4444; font-family: 'JetBrains Mono', monospace; font-weight: bold;">${p5:,.0f}M</div>
+                        <div style="font-size: 26px; color: #ef4444; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p5, _cur)}</div>
                     </div>
                     <div style="background: #0a0a0a; border: 1px solid #92400e; border-radius: 6px; padding: 16px; text-align: center;">
                         <div style="font-size: 11px; color: #fbbf24; font-weight: bold; letter-spacing: 0.5px;">MEDIAN EXPECTATION</div>
-                        <div style="font-size: 26px; color: #fbbf24; font-family: 'JetBrains Mono', monospace; font-weight: bold;">${p50:,.0f}M</div>
+                        <div style="font-size: 26px; color: #fbbf24; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p50, _cur)}</div>
                     </div>
                     <div style="background: #0a0a0a; border: 1px solid #064e3b; border-radius: 6px; padding: 16px; text-align: center;">
                         <div style="font-size: 11px; color: #10b981; font-weight: bold; letter-spacing: 0.5px;">BULLISH SKEW (95th %ile)</div>
-                        <div style="font-size: 26px; color: #10b981; font-family: 'JetBrains Mono', monospace; font-weight: bold;">${p95:,.0f}M</div>
+                        <div style="font-size: 26px; color: #10b981; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p95, _cur)}</div>
                     </div>
                 </div>
                 ''')
@@ -1792,8 +1686,8 @@ with tabs[3]:
             st.html(f'''
             <div style="font-size: 12px; color: #9ca3af; margin-top: 16px; padding: 12px; background: #0a0a0a; border: 1px solid #1f2937; border-radius: 4px;">
                 <b style="color: #fbbf24;">What this means:</b> Out of 1,000 randomized scenarios, {target_dcf}'s valuation falls between 
-                <b style="color: #ef4444;">${p5:,.0f}M</b> (pessimistic) and <b style="color: #10b981;">${p95:,.0f}M</b> (optimistic) with 90% confidence.
-                The median estimate is <b style="color: #fbbf24;">${p50:,.0f}M</b>. This validates the point estimate against parameter uncertainty.
+                <b style="color: #ef4444;">{fmt_money_m(p5, _cur)}</b> (pessimistic) and <b style="color: #10b981;">{fmt_money_m(p95, _cur)}</b> (optimistic) with 90% confidence.
+                The median estimate is <b style="color: #fbbf24;">{fmt_money_m(p50, _cur)}</b>. This validates the point estimate against parameter uncertainty.
             </div>
             ''')
         
@@ -1813,7 +1707,7 @@ with tabs[3]:
             for col in sens_df.columns:
                 val = row[col]
                 if val is not None and not pd.isna(val):
-                    styled_row[col] = f"${val:,.0f}M"
+                    styled_row[col] = f"{fmt_money_m(val, _cur)}"
                 else:
                     styled_row[col] = "N/A"
             styled_data.append(styled_row)
@@ -1957,8 +1851,117 @@ with tabs[4]:
                     "Risk Profile": st.column_config.ProgressColumn("Risk Profile", help="Lower is better", format="%d", min_value=0, max_value=10),
                     "Mgmt Tone": st.column_config.ProgressColumn("Mgmt Tone", help="Leadership confidence", format="%d", min_value=0, max_value=10),
                 },
-                use_container_width=True
+                width="stretch"
             )
             
         else:
             st.warning("No companies found in this sector yet.")
+
+
+# --- TAB 6: PRECIOUS METALS ---
+with tabs[5]:
+    st.html('''
+    <div style="margin: 8px 0 20px 0;">
+        <div style="font-size:11px; color:#fbbf24; font-weight:700; letter-spacing:3px;">PRECIOUS METALS DESK</div>
+        <div style="font-size:26px; color:#ffffff; font-weight:800; letter-spacing:-0.5px;">Gold &amp; Silver Forecasts</div>
+        <div style="font-size:14px; color:#a1a1aa; max-width:820px; line-height:1.6; margin-top:6px;">
+            Probabilistic price forecasts with calibrated ranges, validated by a walk-forward backtest against
+            random-walk baselines. Needs no AI key; data is COMEX front-month futures from Yahoo Finance.
+        </div>
+    </div>
+    ''')
+    try:
+        _g = cached_panel(ASSETS["gold"])
+        _s = cached_panel(ASSETS["silver"])
+        g_px, s_px = _g["target"], _s["target"]
+        _ratio = (g_px / s_px.reindex(g_px.index)).dropna()
+        _r1y = _ratio.iloc[-252:]
+        _z = (_ratio.iloc[-1] - _r1y.mean()) / _r1y.std()
+
+        def _chg(px, days):
+            return px.iloc[-1] / px.iloc[-1 - days] - 1
+
+        _stat_cards([
+            ("GOLD", fmt_price(g_px.iloc[-1]), f"1D {_chg(g_px, 1):+.2%} · 1Y {_chg(g_px, 252):+.1%}", '#fbbf24'),
+            ("SILVER", fmt_price(s_px.iloc[-1]), f"1D {_chg(s_px, 1):+.2%} · 1Y {_chg(s_px, 252):+.1%}", '#cbd5e1'),
+            ("GOLD / SILVER RATIO", f"{_ratio.iloc[-1]:.1f}", f"{_z:+.1f}σ vs 1-year average", '#a78bfa'),
+            ("AS OF", g_px.index[-1].strftime('%d %b %Y'), "daily close", '#e5e7eb'),
+        ])
+        metals_ok = True
+    except DataUnavailable as exc:
+        st.error(f"Could not load metals data from Yahoo Finance: {exc}")
+        metals_ok = False
+
+    if metals_ok:
+        metal = st.radio("Metal", ["Gold", "Silver"], horizontal=True, key="metal_pick")
+        spec = ASSETS[metal.lower()]
+        render_forecast_panel(spec, key=f"metal_{spec.key}", color='#fbbf24' if metal == "Gold" else '#cbd5e1')
+        pilot_ui.render_track_record({"gold", "silver"})
+        with st.expander("Gold / silver ratio (5 years)"):
+            st.plotly_chart(ratio_chart(g_px, s_px), width="stretch", key="gs_ratio")
+            st.caption("Ounces of silver needed to buy one ounce of gold. Its 1-year z-score is one of the model's features.")
+
+
+# --- TAB 7: INDIA MARKETS ---
+with tabs[6]:
+    st.html('''
+    <div style="margin: 8px 0 20px 0;">
+        <div style="font-size:11px; color:#f97316; font-weight:700; letter-spacing:3px;">INDIA MARKETS DESK</div>
+        <div style="font-size:26px; color:#ffffff; font-weight:800; letter-spacing:-0.5px;">NIFTY, SENSEX, Rupee, Gold &amp; Silver in ₹</div>
+        <div style="font-size:14px; color:#a1a1aa; max-width:860px; line-height:1.6; margin-top:6px;">
+            Backtested probabilistic forecasts for Indian indices, USD/INR, and gold and silver in rupees. Drivers include
+            India VIX, USD/INR and global markets (US data lagged a day, since US markets close after India).
+            For individual NSE stocks, search them in <b>🔍 Search &amp; Analyze</b> (e.g. Reliance, TCS, HDFC Bank).
+        </div>
+    </div>
+    ''')
+
+    def _chg_txt(px):
+        one_d = px.iloc[-1] / px.iloc[-2] - 1
+        one_y = px.iloc[-1] / px.iloc[-253] - 1 if len(px) > 253 else float("nan")
+        return f"1D {one_d:+.2%} · 1Y {one_y:+.1%}"
+
+    india_ok = True
+    try:
+        with st.spinner("Loading Indian market data..."):
+            _in = {k: cached_panel(INDIA_ASSETS[k]) for k in ("nifty", "sensex", "banknifty", "usdinr", "gold_inr", "silver_inr")}
+        _ivix = _in["nifty"]["drivers"].get("indiavix")
+        _cards = [
+            ("NIFTY 50", f"{_in['nifty']['target'].iloc[-1]:,.2f}", _chg_txt(_in["nifty"]["target"]), '#ffffff'),
+            ("SENSEX", f"{_in['sensex']['target'].iloc[-1]:,.2f}", _chg_txt(_in["sensex"]["target"]), '#ffffff'),
+            ("NIFTY BANK", f"{_in['banknifty']['target'].iloc[-1]:,.2f}", _chg_txt(_in["banknifty"]["target"]), '#ffffff'),
+        ]
+        if _ivix is not None and _ivix.notna().any():
+            _cards.append(("INDIA VIX", f"{_ivix.dropna().iloc[-1]:.2f}", "expected 30-day NIFTY volatility, %", '#a78bfa'))
+        _stat_cards(_cards)
+        _stat_cards([
+            ("USD / INR", fmt_price(_in["usdinr"]["target"].iloc[-1], "INR"), _chg_txt(_in["usdinr"]["target"]), '#38bdf8'),
+            ("GOLD (₹ / 10 g)", fmt_price(_in["gold_inr"]["target"].iloc[-1], "INR"), _chg_txt(_in["gold_inr"]["target"]), '#fbbf24'),
+            ("SILVER (₹ / kg)", fmt_price(_in["silver_inr"]["target"].iloc[-1], "INR"), _chg_txt(_in["silver_inr"]["target"]), '#cbd5e1'),
+            ("AS OF", _in["nifty"]["target"].index[-1].strftime('%d %b %Y'), "last NSE close", '#e5e7eb'),
+        ])
+    except DataUnavailable as exc:
+        st.error(f"Could not load Indian market data from Yahoo Finance: {exc}")
+        india_ok = False
+
+    if india_ok:
+        _india_choices = {
+            "NIFTY 50": ("nifty", '#f97316'), "SENSEX": ("sensex", '#f97316'), "NIFTY Bank": ("banknifty", '#f97316'),
+            "USD / INR": ("usdinr", '#38bdf8'), "Gold (₹/10 g)": ("gold_inr", '#fbbf24'), "Silver (₹/kg)": ("silver_inr", '#cbd5e1'),
+        }
+        _pick = st.radio("Asset", list(_india_choices), horizontal=True, key="india_pick")
+        _k, _col = _india_choices[_pick]
+        render_forecast_panel(INDIA_ASSETS[_k], key=f"in_{_k}", color=_col)
+        pilot_ui.render_track_record(set(INDIA_ASSETS))
+        if _k in ("gold_inr", "silver_inr"):
+            st.caption(
+                "Rupee metal prices are COMEX futures converted at USD/INR (international parity). Indian retail and MCX "
+                "prices are higher by import duty and 3% GST, so compare percentage moves rather than levels."
+            )
+
+
+# --- FOOTER: pilot feedback and system status ---
+st.divider()
+if pilot_ui.pilot_mode():
+    pilot_ui.render_feedback(PILOT_USER)
+pilot_ui.render_status()

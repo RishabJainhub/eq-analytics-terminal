@@ -55,3 +55,7 @@ Thumbs.db
 # ===========================
 logs/
 *.log
+
+# Pilot data written locally (production uses a private GitHub repo)
+data/pilot/
+.streamlit/secrets.toml

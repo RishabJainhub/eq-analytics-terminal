@@ -11,7 +11,7 @@ The Nexus Equity Terminal is a Streamlit application (`app.py`) backed by a stan
    - `load_asset` converts COMEX metals to INR where an asset defines `fx_symbol`, and lags drivers from markets that close after the target's (US data for Indian assets).
    - Briefs record the company's reporting currency from Yahoo, and DCF figures are shown in it (INR in crore).
    - TLS certificates are verified. `NEXUS_INSECURE_SSL=1` disables verification for networks that intercept TLS.
-3. **LLM brief:** `Llama-3.1-8B-Instruct` through `huggingface_hub.InferenceClient` with provider `auto`, so the Hugging Face router picks a provider that serves the model; if a model is unavailable the app falls back down `DEFAULT_LLM_MODELS` (override with `NEXUS_LLM_MODELS`). The JSON reply is validated into the `AnalystBrief` Pydantic model (2 tries per model) and persisted in SQLite (`nexus_v2.db`).
+3. **LLM brief:** `llm.generate` tries Groq first (`DEFAULT_GROQ_MODELS`, override with `NEXUS_GROQ_MODELS`), then Hugging Face Inference Providers with provider `auto` (`DEFAULT_HF_MODELS`, override with `NEXUS_LLM_MODELS`), moving to the next model when one is unavailable. The JSON reply is validated into the `AnalystBrief` Pydantic model and persisted in SQLite (`nexus_v2.db`).
 4. **Forecasting (`forecasting/`):** see below.
 5. **Pilot (`pilot/`):** access-code gate (`auth.py`), a store that writes to a private GitHub repository or local files (`store.py`), and the forecast ledger and its scoring (`ledger.py`). `scripts/daily_run.py` runs from GitHub Actions on weekdays. See [PILOT.md](PILOT.md).
 6. **Valuation:** DCF, Monte Carlo and sensitivity table in `app.py`, seeded by the brief's FCF, WACC and growth.

@@ -4,13 +4,13 @@ import json, logging, os, re, time
 import pandas as pd
 import numpy as np
 import sqlite3
-from huggingface_hub import InferenceClient
 from pydantic import BaseModel, field_validator, Field
 from typing import List
 from fpdf import FPDF
 
 from forecasting import ASSETS, INDIA_ASSETS, DataUnavailable, equity_spec, fetch_history, load_asset, run_forecast
 from forecasting.plots import backtest_chart, fan_chart, ratio_chart
+import llm
 from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
 from pilot import ui as pilot_ui
 
@@ -260,7 +260,6 @@ pilot_ui.render_user_bar(PILOT_USER)
 # ─────────────────────────────────────────────
 # ENVIRONMENT & STATE
 # ─────────────────────────────────────────────
-TOKEN = os.environ.get('HF_TOKEN', '')
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nexus_v2.db')
 
 def init_db():
@@ -679,87 +678,20 @@ def run_llm_live(ticker, prog):
     
     name, sector, ctx, cur = result
     prog(0.3, f'Retrieved {len(ctx)} chars of financial context for {name}...')
-    models = llm_models()
     prompt = prompt_live(name, sector, ctx, cur)
-    if not TOKEN:
-        st.error("AI analysis needs a Hugging Face token: add HF_TOKEN to the app's secrets.")
+    try:
+        b, provider, model = llm.generate(prompt, parse_brief, progress=lambda t: prog(0.5, t))
+    except llm.LLMUnavailable as e:
+        st.error(str(e))
         return None, None
-    # provider="auto" lets Hugging Face route to whichever provider currently serves the
-    # model (pinning one provider broke when it dropped the model).
-    cl = InferenceClient(provider='auto', api_key=TOKEN)
-    errors = []
-    for model in models:
-        short = model.split('/')[-1]
-        for attempt in range(2):
-            prog(0.5, f'Synthesizing with {short}' + (' (retry)' if attempt else '') + '...')
-            try:
-                r = cl.chat.completions.create(
-                    model=model, messages=[{'role': 'user', 'content': prompt}],
-                    max_tokens=2500, temperature=0.1,
-                )
-                b = parse_brief(r.choices[0].message.content or '')
-                b.currency = cur
-                prog(0.9, f'Validated Schema ✓ ({short})')
-                return b, sector
-            except Exception as e:
-                kind = classify_llm_error(e)
-                log.warning("LLM %s attempt %d failed (%s): %s", model, attempt + 1, kind, str(e)[:300])
-                if kind == 'auth':
-                    st.error("The Hugging Face token was rejected. Check HF_TOKEN in the app's secrets "
-                             "(it needs the 'Make calls to Inference Providers' permission).")
-                    return None, None
-                if kind == 'credits':
-                    st.error("The Hugging Face account has used up its Inference Providers credits for this "
-                             "month. Add credits at huggingface.co/settings/billing or try again next month.")
-                    return None, None
-                errors.append(f"{short}: {str(e)[:120]}")
-                if kind == 'unavailable':
-                    break            # this model isn't served right now: try the next one
-                time.sleep(2)
-
-    st.error("AI analysis failed with every configured model. " + " | ".join(errors[-4:]))
-    return None, None
-
-
-# Models tried in order. Override with NEXUS_LLM_MODELS="org/model,org/model" (env or secrets).
-DEFAULT_LLM_MODELS = (
-    "meta-llama/Llama-3.1-8B-Instruct",
-    "meta-llama/Llama-3.3-70B-Instruct",
-    "Qwen/Qwen2.5-72B-Instruct",
-    "openai/gpt-oss-120b",
-)
-
-
-def llm_models():
-    raw = os.environ.get("NEXUS_LLM_MODELS", "")
-    models = tuple(m.strip() for m in raw.split(",") if m.strip())
-    return models or DEFAULT_LLM_MODELS
-
-
-def classify_llm_error(exc):
-    msg = str(exc).lower()
-    code = getattr(getattr(exc, "response", None), "status_code", None)
-    if code in (401, 403) or "invalid credentials" in msg or "invalid username or password" in msg \
-            or "unauthorized" in msg:
-        return "auth"
-    if code == 402 or "exceeded your monthly included credits" in msg or "payment required" in msg:
-        return "credits"
-    if code in (400, 404, 422) and ("not supported" in msg or "not found" in msg or "does not exist" in msg) \
-            or any(t in msg for t in ("not supported by provider", "is not supported", "no inference provider",
-                                      "model not found", "does not exist", "not available")):
-        return "unavailable"
-    return "transient"
+    b.currency = cur
+    prog(0.9, f"Validated Schema ✓ ({model.split('/')[-1]} via {llm.PROVIDER_NAMES[provider]})")
+    return b, sector
 
 
 def parse_brief(raw):
     """Extract the JSON object from an LLM reply and validate it as an AnalystBrief."""
-    raw = re.sub(r'<think>.*?</think>', '', raw.strip(), flags=re.DOTALL)
-    raw = re.sub(r'^```(?:json)?\s*', '', raw.strip())
-    raw = re.sub(r'\s*```$', '', raw)
-    m = re.search(r'\{.*\}', raw, re.DOTALL)
-    if not m:
-        raise ValueError("No valid JSON block detected from LLM.")
-    return AnalystBrief(**json.loads(m.group()))
+    return AnalystBrief(**json.loads(llm.strip_reply(raw)))
 
 def simulate_dcf(fcf, wacc, g, years=5):
     vals, pv = [], 0
@@ -1089,7 +1021,7 @@ def generate_report_pdf(brief, ticker, pv=None):
     
     pdf.ln(6)
     pdf.set_font('Helvetica', 'I', 8)
-    pdf.multi_cell(0, 5, 'Disclaimer: This report was generated by an AI system (Llama-3.1) from live market data. Outputs are probabilistic and must be independently verified. Not investment advice.')
+    pdf.multi_cell(0, 5, 'Disclaimer: This report was generated by an AI system (open LLMs via Groq or Hugging Face) from live market data. Outputs are probabilistic and must be independently verified. Not investment advice.')
     
     out = pdf.output()
     # fpdf2 returns bytes/bytearray; legacy PyFPDF 1.7 returned a latin-1 str.
@@ -1185,7 +1117,7 @@ with tabs[0]:
 <div style="font-size: 11px; color: #10b981; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 24px; animation: heroPulse 3s ease-in-out infinite;">● LIVE SYSTEM</div>
 <div class="hero-title">Nexus AI Terminal</div>
 <div class="hero-subtitle" style="margin: 0 auto 48px auto;">
-Professional-grade equity research powered by live market data and open LLMs (Llama 3).<br>
+Professional-grade equity research powered by live market data and open LLMs (GPT-OSS, Llama 3).<br>
 Enter any public ticker to generate an instant, comprehensive institutional analysis.
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; max-width: 1000px; margin: 0 auto;">

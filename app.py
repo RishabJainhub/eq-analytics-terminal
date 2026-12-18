@@ -9,7 +9,9 @@ from typing import List
 from fpdf import FPDF
 
 from forecasting import ASSETS, INDIA_ASSETS, DataUnavailable, equity_spec, fetch_history, load_asset, run_forecast
-from forecasting.plots import backtest_chart, fan_chart, ratio_chart
+from html import escape as _html_escape
+from forecasting.outlook import build_outlook
+from forecasting.plots import backtest_chart, fan_chart, outlook_chart, ratio_chart
 import llm
 from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
 from pilot import ui as pilot_ui
@@ -1085,7 +1087,7 @@ def c_comparison_bars(db):
 # ─────────────────────────────────────────────
 # FRONTEND LAYOUT
 # ─────────────────────────────────────────────
-tabs = st.tabs(["🔍 Search & Analyze", "📊 AI Analysis", "🌍 Market Comparison", "💰 Valuation Model", "🏆 Industry Ranking", "🥇 Gold & Silver", "🇮🇳 India Markets"])
+tabs = st.tabs(["🔍 Search & Analyze", "📊 AI Analysis", "🌍 Market Comparison", "💰 Valuation Model", "🏆 Industry Ranking", "🥇 Gold & Silver", "📅 Weekly Outlook", "🇮🇳 India Markets"])
 
 # --- TAB 1: SEARCH & ANALYZE ---
 with tabs[0]:
@@ -1887,8 +1889,90 @@ with tabs[5]:
             st.caption("Ounces of silver needed to buy one ounce of gold. Its 1-year z-score is one of the model's features.")
 
 
-# --- TAB 7: INDIA MARKETS ---
+# --- TAB 7: WEEKLY OUTLOOK ---
 with tabs[6]:
+    st.html("""
+    <div style="margin: 8px 0 20px 0;">
+        <div style="font-size:11px; color:#fbbf24; font-weight:700; letter-spacing:3px;">WEEK-AHEAD DESK</div>
+        <div style="font-size:26px; color:#ffffff; font-weight:800; letter-spacing:-0.5px;">Weekly Outlook</div>
+        <div style="font-size:14px; color:#a1a1aa; max-width:860px; line-height:1.6; margin-top:6px;">
+            A daily briefing for the next five sessions: the chart read (trend, momentum, RSI, MACD), the macro drivers
+            (US dollar, 10-year yield, VIX), key levels, and the backtested 80% range day by day. The bias call is graded
+            against its own 3-year record, so you can see how much weight it deserves. Updates with each new close.
+        </div>
+    </div>
+    """)
+    _wk_choices = {"Gold": (ASSETS["gold"], '#fbbf24'), "Silver": (ASSETS["silver"], '#cbd5e1'),
+                   "Gold (₹/10 g)": (INDIA_ASSETS["gold_inr"], '#fbbf24'),
+                   "Silver (₹/kg)": (INDIA_ASSETS["silver_inr"], '#cbd5e1')}
+    _wk_pick = st.radio("Asset", list(_wk_choices), horizontal=True, key="wk_pick")
+    _wk_spec, _wk_col = _wk_choices[_wk_pick]
+    try:
+        with st.spinner(f"Building the week-ahead outlook for {_wk_spec.name}..."):
+            _wk_panel = cached_panel(_wk_spec)
+            _wk_res = cached_forecast(_wk_spec, 5)
+        _wk_fmt = lambda v: fmt_price(v, _wk_spec.currency)  # noqa: E731
+        ol = build_outlook(_wk_panel["target"], _wk_panel["drivers"], _wk_spec.key, _wk_res, fmt=_wk_fmt)
+    except (DataUnavailable, ValueError) as exc:
+        st.warning(f"Weekly outlook unavailable for {_wk_spec.name}: {exc}")
+        ol = None
+
+    if ol is not None:
+        _bias_col = '#10b981' if ol.score >= 3 else '#ef4444' if ol.score <= -3 else '#fbbf24'
+        _better = max(ol.up_rate, 1 - ol.up_rate)
+        _stat_cards([
+            ("LAST CLOSE", _wk_fmt(ol.last_price), ol.as_of.strftime('%a %d %b %Y'), '#ffffff'),
+            ("BIAS", ol.bias.upper(), f"score {ol.score:+d} of {ol.max_score}", _bias_col),
+            ("WEEK 80% RANGE", f"{_wk_fmt(ol.week_lo80)} – {_wk_fmt(ol.week_hi80)}",
+             f"{ol.week_lo80 / ol.last_price - 1:+.1%} / {ol.week_hi80 / ol.last_price - 1:+.1%}", '#e5e7eb'),
+            ("P(HIGHER IN 5 DAYS)", f"{ol.p_up:.0%}", "calibrated on backtest", '#10b981' if ol.p_up >= 0.5 else '#ef4444'),
+            ("BIAS TRACK RECORD", f"{ol.score_hit_rate:.0%}" if np.isfinite(ol.score_hit_rate) else "—",
+             f"vs {_better:.0%} naive, last 3 years", '#a78bfa'),
+        ])
+        st.html(f'<div style="border-left:3px solid {_bias_col}; background:{_bias_col}10; border-radius:10px; '
+                f'padding:14px 18px; margin-bottom:16px; color:#d4d4d8; font-size:14px; line-height:1.7;">'
+                f'<b style="color:{_bias_col};">THIS WEEK</b> · {_html_escape(ol.summary)}</div>')
+        st.plotly_chart(outlook_chart(_wk_res, ol.supports, ol.resistances, color=_wk_col), width="stretch",
+                        key=f"wk_chart_{_wk_spec.key}")
+        age_days = (pd.Timestamp.now().normalize() - ol.as_of.normalize()).days
+        if age_days > 4:
+            st.warning(f"Latest close is from {ol.as_of:%d %b %Y} ({age_days} days old); treat this outlook as stale.")
+
+        _c1, _c2 = st.columns([3, 2])
+        with _c1:
+            st.markdown("**Signals**")
+            _arrow = {1: "▲ supportive", -1: "▼ weighing", 0: "• neutral"}
+            st.dataframe(pd.DataFrame(
+                [{"Type": s.group, "Signal": s.name, "Reading": s.reading, "Lean": _arrow[s.lean], "Why it matters": s.why}
+                 for s in ol.signals]).set_index("Signal"), width="stretch")
+        with _c2:
+            st.markdown("**Key levels (closing prices)**")
+            _lv = ([{"Level": k, "Price": _wk_fmt(v), "Side": "Resistance"} for k, v in reversed(ol.resistances)]
+                   + [{"Level": "Last close", "Price": _wk_fmt(ol.last_price), "Side": "—"}]
+                   + [{"Level": k, "Price": _wk_fmt(v), "Side": "Support"} for k, v in ol.supports])
+            st.dataframe(pd.DataFrame(_lv).set_index("Level"), width="stretch")
+        st.markdown("**Day by day**")
+        st.dataframe(ol.daily.map(_wk_fmt), width="stretch")
+        st.caption("Each day's range is the 5-day calibrated forecast interpolated with the square root of time, so "
+                   "about 1 day in 5 should close outside its band. Holidays are not skipped.")
+        with st.expander("ℹ️ How the weekly outlook works"):
+            st.markdown(
+                "- **Technicals** (from daily closes): price vs the 50- and 200-day averages, the 50/200 cross, 20-session "
+                "momentum, MACD histogram, and RSI(14), which leans only at extremes and then against the move.\n"
+                "- **Drivers**: the 5-day change in the US dollar index, the US 10-year yield and the VIX. Moves smaller "
+                "than a quarter of their typical weekly move count as neutral.\n"
+                "- **Bias**: each signal adds +1 or −1; a total of +3 or more is a bullish lean, −3 or less bearish. "
+                "Its track record compares the sign of the score with the actual 5-day move on every day of the last "
+                "~3 years, against simply betting on the more common outcome.\n"
+                "- **Levels**: last week's floor-trader pivots (from closes), the 20-day high/low, moving averages and "
+                "the 52-week high; the three nearest on each side are shown.\n"
+                "- **Range and P(higher)**: the validated 5-day forecast from the Gold & Silver desk.\n\n"
+                "*A statistical briefing, not investment advice.*"
+            )
+
+
+# --- TAB 8: INDIA MARKETS ---
+with tabs[7]:
     st.html('''
     <div style="margin: 8px 0 20px 0;">
         <div style="font-size:11px; color:#f97316; font-weight:700; letter-spacing:3px;">INDIA MARKETS DESK</div>

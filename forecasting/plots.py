@@ -95,3 +95,25 @@ def ratio_chart(gold: pd.Series, silver: pd.Series, years: int = 5) -> go.Figure
                       yaxis=dict(gridcolor=_GRID, title=dict(text="oz silver per oz gold", font=dict(size=11))),
                       xaxis=dict(gridcolor=_GRID))
     return fig
+
+
+def outlook_chart(res: ForecastResult, supports, resistances, color: str = "#fbbf24",
+                  lookback_days: int = 120) -> go.Figure:
+    """Week-ahead cone plus 50/200-day averages and the nearest support/resistance levels."""
+    fig = fan_chart(res, color=color, lookback_days=lookback_days)
+    px = res.history.astype(float)
+    for n, dash in ((50, "dash"), (200, "dot")):
+        ma = px.rolling(n).mean().iloc[-lookback_days:]
+        fig.add_trace(go.Scatter(x=ma.index, y=ma.values, mode="lines", name=f"{n}-day average",
+                                 line=dict(color="#60a5fa" if n == 50 else "#a78bfa", width=1, dash=dash)))
+    labelled = []
+    for (label, level), col in [(s, "#10b981") for s in supports] + [(r, "#ef4444") for r in resistances]:
+        # Skip the text (keep the line) when a level sits within 0.6% of one already labelled.
+        crowded = any(abs(level / other - 1) < 0.006 for other in labelled)
+        fig.add_hline(y=level, line_dash="dot", line_color=col, line_width=1, opacity=0.7,
+                      annotation_text="" if crowded else f"{label} {level:,.0f}", annotation_position="top left",
+                      annotation_font=dict(size=10, color=col))
+        if not crowded:
+            labelled.append(level)
+    fig.update_layout(height=440)
+    return fig

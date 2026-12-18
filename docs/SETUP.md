@@ -25,7 +25,7 @@ Install dependencies (`requirements-dev.txt` adds pytest and flake8):
 pip install -r requirements-dev.txt
 ```
 
-Set your HuggingFace environment variable. The app uses the `novita` provider for `meta-llama/Llama-3.1-8B-Instruct`.
+Set your HuggingFace environment variable. The app calls `meta-llama/Llama-3.1-8B-Instruct` with provider `auto` (the Hugging Face router picks a provider that serves it) and falls back to other open models if it is unavailable. Set `NEXUS_LLM_MODELS="org/model,org/model"` to choose the models and their order.
 ```bash
 export HF_TOKEN="your_huggingface_token_here"
 ```

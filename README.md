@@ -112,7 +112,7 @@ flowchart TD
 - **Calibrated ranges:** split-conformal intervals from ~6 years of past out-of-sample errors scaled by current EWMA volatility; realised coverage is reported next to every forecast.
 
 ### 2. LLaMA 3.1 research briefs
-- Live quote, fundamentals and 1-year price performance are assembled into a prompt for `meta-llama/Llama-3.1-8B-Instruct` (Hugging Face Inference, Novita provider).
+- Live quote, fundamentals and 1-year price performance are assembled into a prompt for `meta-llama/Llama-3.1-8B-Instruct` (Hugging Face Inference with provider `auto`, falling back to Llama 3.3 70B, Qwen 2.5 72B and gpt-oss-120b; override with `NEXUS_LLM_MODELS`).
 - Output is parsed and validated against an `AnalystBrief` Pydantic model with retries; results persist to SQLite.
 
 ### 3. DCF valuation & Monte Carlo

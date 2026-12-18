@@ -679,35 +679,87 @@ def run_llm_live(ticker, prog):
     
     name, sector, ctx, cur = result
     prog(0.3, f'Retrieved {len(ctx)} chars of financial context for {name}...')
-    prog(0.5, 'Synthesizing with Llama-3.1-8B...')
-    
-    cl = InferenceClient(provider='novita', api_key=TOKEN)
-    last_err = ""
-    for attempt in range(3):
-        try:
-            r = cl.chat.completions.create(
-                model='meta-llama/Llama-3.1-8B-Instruct',
-                messages=[{'role': 'user', 'content': prompt_live(name, sector, ctx, cur)}],
-                max_tokens=2500, temperature=0.1
-            )
-            raw = r.choices[0].message.content.strip()
-            raw = re.sub(r'^```json\s*', '', raw)
-            raw = re.sub(r'^```\s*', '', raw)
-            raw = re.sub(r'\s*```$', '', raw)
-            m = re.search(r'\{.*\}', raw, re.DOTALL)
-            if not m:
-                raise ValueError("No valid JSON block detected from LLM.")
-            b = AnalystBrief(**json.loads(m.group()))
-            b.currency = cur
-            prog(0.9, 'Validated Schema ✓')
-            return b, sector
-        except Exception as e:
-            last_err = str(e)
-            prog(0.5, f'Retry {attempt+1}/3 ({last_err[:40]}...)')
-            time.sleep(2)
-    
-    st.error(f"LLM Generation Failed. Last Error: {last_err}")
+    models = llm_models()
+    prompt = prompt_live(name, sector, ctx, cur)
+    if not TOKEN:
+        st.error("AI analysis needs a Hugging Face token: add HF_TOKEN to the app's secrets.")
+        return None, None
+    # provider="auto" lets Hugging Face route to whichever provider currently serves the
+    # model (pinning one provider broke when it dropped the model).
+    cl = InferenceClient(provider='auto', api_key=TOKEN)
+    errors = []
+    for model in models:
+        short = model.split('/')[-1]
+        for attempt in range(2):
+            prog(0.5, f'Synthesizing with {short}' + (' (retry)' if attempt else '') + '...')
+            try:
+                r = cl.chat.completions.create(
+                    model=model, messages=[{'role': 'user', 'content': prompt}],
+                    max_tokens=2500, temperature=0.1,
+                )
+                b = parse_brief(r.choices[0].message.content or '')
+                b.currency = cur
+                prog(0.9, f'Validated Schema ✓ ({short})')
+                return b, sector
+            except Exception as e:
+                kind = classify_llm_error(e)
+                log.warning("LLM %s attempt %d failed (%s): %s", model, attempt + 1, kind, str(e)[:300])
+                if kind == 'auth':
+                    st.error("The Hugging Face token was rejected. Check HF_TOKEN in the app's secrets "
+                             "(it needs the 'Make calls to Inference Providers' permission).")
+                    return None, None
+                if kind == 'credits':
+                    st.error("The Hugging Face account has used up its Inference Providers credits for this "
+                             "month. Add credits at huggingface.co/settings/billing or try again next month.")
+                    return None, None
+                errors.append(f"{short}: {str(e)[:120]}")
+                if kind == 'unavailable':
+                    break            # this model isn't served right now: try the next one
+                time.sleep(2)
+
+    st.error("AI analysis failed with every configured model. " + " | ".join(errors[-4:]))
     return None, None
+
+
+# Models tried in order. Override with NEXUS_LLM_MODELS="org/model,org/model" (env or secrets).
+DEFAULT_LLM_MODELS = (
+    "meta-llama/Llama-3.1-8B-Instruct",
+    "meta-llama/Llama-3.3-70B-Instruct",
+    "Qwen/Qwen2.5-72B-Instruct",
+    "openai/gpt-oss-120b",
+)
+
+
+def llm_models():
+    raw = os.environ.get("NEXUS_LLM_MODELS", "")
+    models = tuple(m.strip() for m in raw.split(",") if m.strip())
+    return models or DEFAULT_LLM_MODELS
+
+
+def classify_llm_error(exc):
+    msg = str(exc).lower()
+    code = getattr(getattr(exc, "response", None), "status_code", None)
+    if code in (401, 403) or "invalid credentials" in msg or "invalid username or password" in msg \
+            or "unauthorized" in msg:
+        return "auth"
+    if code == 402 or "exceeded your monthly included credits" in msg or "payment required" in msg:
+        return "credits"
+    if code in (400, 404, 422) and ("not supported" in msg or "not found" in msg or "does not exist" in msg) \
+            or any(t in msg for t in ("not supported by provider", "is not supported", "no inference provider",
+                                      "model not found", "does not exist", "not available")):
+        return "unavailable"
+    return "transient"
+
+
+def parse_brief(raw):
+    """Extract the JSON object from an LLM reply and validate it as an AnalystBrief."""
+    raw = re.sub(r'<think>.*?</think>', '', raw.strip(), flags=re.DOTALL)
+    raw = re.sub(r'^```(?:json)?\s*', '', raw.strip())
+    raw = re.sub(r'\s*```$', '', raw)
+    m = re.search(r'\{.*\}', raw, re.DOTALL)
+    if not m:
+        raise ValueError("No valid JSON block detected from LLM.")
+    return AnalystBrief(**json.loads(m.group()))
 
 def simulate_dcf(fcf, wacc, g, years=5):
     vals, pv = [], 0
@@ -1133,7 +1185,7 @@ with tabs[0]:
 <div style="font-size: 11px; color: #10b981; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 24px; animation: heroPulse 3s ease-in-out infinite;">● LIVE SYSTEM</div>
 <div class="hero-title">Nexus AI Terminal</div>
 <div class="hero-subtitle" style="margin: 0 auto 48px auto;">
-Professional-grade equity research powered by live market data and Llama-3.1-8B.<br>
+Professional-grade equity research powered by live market data and open LLMs (Llama 3).<br>
 Enter any public ticker to generate an instant, comprehensive institutional analysis.
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; max-width: 1000px; margin: 0 auto;">

@@ -665,6 +665,7 @@ def prompt_live(cn, sector, ctx, cur='USD'):
     p += f'IMPORTANT: fcf_base must be the ACTUAL Free Cash Flow in MILLIONS of {cur} (the reporting currency) from the data. Do NOT default to 5000.\n'
     p += 'IMPORTANT: wacc and growth_rate must reflect THIS specific company, not generic defaults.\n'
     p += 'IMPORTANT: All scores (1-10) and financial_highlights must use REAL numbers from the data below.\n'
+    p += 'If the live data below is incomplete, fill the gaps from your own knowledge of the company. Never return an error object.\n'
     p += f'=== LIVE FINANCIAL DATA ===\n{ctx[:5000]}\n'
     return p
 

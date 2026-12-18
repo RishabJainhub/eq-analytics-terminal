@@ -35,6 +35,12 @@ DEFAULT_HF_MODELS = (
     "openai/gpt-oss-120b",
 )
 
+SYSTEM_PROMPT = (
+    "You are an equity research analyst. Always reply with the single JSON object the user asks for, "
+    "with every field filled in. If the data provided is sparse, complete the analysis from your own "
+    "knowledge of the company and use reasonable estimates. Never reply with an error or a refusal object."
+)
+
 PROVIDER_NAMES = {"groq": "Groq", "hf": "Hugging Face"}
 
 # Problems with the account rather than the model: skip the rest of this provider's models.
@@ -71,9 +77,11 @@ class ProviderHTTPError(Exception):
 def groq_chat(api_key, model, prompt, max_tokens=2500, timeout=90):
     payload = {
         "model": model,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
         "temperature": 0.1,
         "max_completion_tokens": max_tokens,
+        # JSON mode: the reply is guaranteed to be a single JSON object.
+        "response_format": {"type": "json_object"},
     }
     if model.startswith("openai/gpt-oss"):
         # Reasoning tokens count against max_completion_tokens: keep them short and leave room for the JSON.
@@ -90,7 +98,8 @@ def hf_chat(api_key, model, prompt, max_tokens=2500):
     from huggingface_hub import InferenceClient
     # provider="auto" routes to whichever provider currently serves the model.
     cl = InferenceClient(provider="auto", api_key=api_key)
-    r = cl.chat.completions.create(model=model, messages=[{"role": "user", "content": prompt}],
+    r = cl.chat.completions.create(model=model, messages=[{"role": "system", "content": SYSTEM_PROMPT},
+                                                          {"role": "user", "content": prompt}],
                                    max_tokens=max_tokens, temperature=0.1)
     return r.choices[0].message.content or ""
 
@@ -152,7 +161,12 @@ def generate(prompt, validate, progress=None, env=None, chat_funcs=None, sleep=t
                     progress(f"Synthesizing with {short} via {pname}" + (" (retry)" if attempt else "") + "...")
                 try:
                     raw = chat_funcs[pid](key, model, prompt)
-                    return validate(raw), pid, model
+                    try:
+                        return validate(raw), pid, model
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("LLM %s/%s reply failed validation: %r", pid, model, raw[:500])
+                        snippet = " ".join(raw.split())[:80] or "(empty reply)"
+                        raise ValueError(f"{str(e)[:80]} [reply: {snippet}]") from e
                 except Exception as e:  # noqa: BLE001 - every failure is classified and reported
                     kind = classify_llm_error(e)
                     log.warning("LLM %s/%s attempt %d failed (%s): %s", pid, model, attempt + 1, kind, str(e)[:300])

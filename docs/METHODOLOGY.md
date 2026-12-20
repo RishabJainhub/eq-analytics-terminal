@@ -41,9 +41,18 @@ Split-conformal prediction: for each forecast, the standardised out-of-sample er
 - Forecasts are statistical estimates, not investment advice.
 
 ## 2. LLM research briefs
-The LLM receives live quote and fundamentals data and must return JSON matching the `AnalystBrief` schema (scores 1–10, risks, bull/bear case, FCF, WACC, growth). Pydantic validation rejects malformed output, and the call is retried up to 3 times. Figures in the brief come from the model and should be verified against filings.
+The LLM receives live quote data plus reported fundamentals (`fundamentals.py`: revenue, margins, free cash flow, debt, cash, ROE, beta, R&D) and must return JSON matching the `AnalystBrief` schema. Pydantic validation rejects malformed output, and the call is retried. The prompt gives placeholders and a scoring rubric rather than example numbers, because models copied example values (every company came back 8/9/8/5).
+
+After the reply, `fundamentals.apply_to_brief` replaces everything that can be measured:
+- **Financial health (1–10)** averages net debt / EBITDA, current ratio, FCF margin, ROE and net margin, each mapped linearly onto 0–1 between a weak and a strong threshold.
+- **Risk (1–10, 10 = riskiest)** averages beta, debt / equity (negative equity counts as maximum), net debt / EBITDA, net margin and FCF margin.
+- Banks and insurers skip cash-flow and leverage measures, which deposits distort.
+- Each computed score lists its inputs in the app. Innovation, market position and outlook tone stay AI estimates and are labelled as such, with the model's one-line reason.
+- The verdict is stripped of buy/sell/hold ratings, price targets and upside percentages (`neutral_take`), since the backtests show no forecasting edge.
 
 ## 3. DCF, Monte Carlo and sensitivity
-- `simulate_dcf` discounts *n* years of FCF growing at *g* at rate WACC, plus a Gordon-growth terminal value (only when WACC > g).
+- Inputs come from reported data where possible: base FCF is the last fiscal year's free cash flow, WACC is CAPM (risk-free rate by currency + beta × 5% equity premium, clamped to 0.5–2.0) blended with an after-tax cost of debt at market-value weights and bounded to 6–15%, near-term growth is recent revenue growth (bounded to −5%…20%), and terminal growth is 2.5% (4.5% for INR), kept at least 3 points below WACC.
+- `simulate_dcf` projects *n* years (default 10) with growth fading linearly from the near-term rate to the terminal rate, discounts at WACC and adds a Gordon-growth terminal value (only when WACC > g).
+- Enterprise value minus net debt, divided by shares outstanding, gives a value per share that the app compares with the market price. It is skipped when the statements and the share price use different currencies (ADRs), and flagged when FCF was negative or the company is a bank.
 - Monte Carlo: 1,000 draws of WACC ~ N(WACC, 0.15·WACC) and g ~ N(g, 0.2·|g| + 0.005), reporting the distribution of values.
 - Sensitivity: a 5×5 grid of WACC ± 2% and g ± 1%.

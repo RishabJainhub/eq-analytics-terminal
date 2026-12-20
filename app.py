@@ -5,7 +5,7 @@ import pandas as pd
 import numpy as np
 import sqlite3
 from pydantic import BaseModel, field_validator, Field
-from typing import List
+from typing import Dict, List, Optional
 from fpdf import FPDF
 
 from forecasting import ASSETS, INDIA_ASSETS, DataUnavailable, equity_spec, fetch_history, load_asset, run_forecast
@@ -13,6 +13,7 @@ from html import escape as _html_escape
 from forecasting.outlook import build_outlook
 from forecasting.plots import backtest_chart, fan_chart, outlook_chart, ratio_chart
 import llm
+import fundamentals as fund
 from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
 from pilot import ui as pilot_ui
 
@@ -99,6 +100,19 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
     margin-bottom: 24px;
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
+/* st.container(key="panel_...") gets the same look, so panels can hold widgets */
+div[class*="st-key-panel_"] {
+    background: rgba(15, 15, 15, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px; padding: 28px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    margin-bottom: 24px;
+}
+div.st-key-panel_search { max-width: 800px; margin: 0 auto 24px auto; border-radius: 32px;
+    background: rgba(16, 185, 129, 0.03); border-color: rgba(16, 185, 129, 0.1); }
+.live-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: 24px; }
+@media (max-width: 1100px) { .live-strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .live-strip { grid-template-columns: repeat(2, 1fr); } }
 .t-panel:hover {
     border-color: rgba(255, 255, 255, 0.08);
 }
@@ -161,7 +175,7 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
 .f-desc { font-size: 13px; color: #a1a1aa; line-height: 1.5; font-weight: 400; }
 
 /* Glass Metric Cards */
-.metric-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;}
+.metric-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;}
 .m-card {
     background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
     border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; padding: 20px;
@@ -391,6 +405,15 @@ class AnalystBrief(BaseModel):
     fcf_base: float = Field(description="Base Free Cash Flow in MILLIONS of the company's reporting currency. MUST extract or estimate exactly for this specific company. Do NOT default to 5000.")
     # Set from market data after generation (not by the LLM). Amounts (fcf_base, DCF) are in this currency.
     currency: str = "USD"
+    # From reported fundamentals (fundamentals.py), when available.
+    near_growth: Optional[float] = None
+    net_debt_m: Optional[float] = None
+    shares_m: Optional[float] = None
+    dcf_note: Optional[str] = None
+    # Which inputs each computed score used, e.g. {"financial_health": ["ROE 34%", ...]}.
+    score_basis: Dict[str, List[str]] = Field(default_factory=dict)
+    # The AI's one-line reason for each score it estimated.
+    score_notes: Dict[str, str] = Field(default_factory=dict)
 
 # ─────────────────────────────────────────────
 # BACKEND: INGESTION & LLM
@@ -648,27 +671,37 @@ def fetch_company_context(ticker):
         return None, None, None, None
 
 def prompt_live(cn, sector, ctx, cur='USD'):
-    """Build LLM prompt using live financial data context."""
-    p = 'You are a Senior Equity Research Analyst for a top-tier investment bank.\n'
-    p += f'Analyze {cn} using the live financial data provided. Return ONLY valid JSON matching this schema exactly.\n'
+    """Build the LLM prompt from live market data and reported fundamentals.
+
+    The schema uses placeholders, not example numbers: with example values in the
+    prompt, models copied them (every company scored 8/9/8/5)."""
+    p = 'You are a careful equity research analyst writing for students learning to read companies.\n'
+    p += f'Analyze {cn} using the data provided. Return ONLY valid JSON with exactly these keys:\n'
     p += '{\n'
-    p += f'  "company_name":"{cn}","fiscal_year":"TTM","sector":"{sector}",\n'
-    p += '  "business_model":"Detailed 3 sentence breakdown of how this company generates revenue",\n'
-    p += '  "key_segments":["segment 1","segment 2","segment 3"],\n'
-    p += '  "financial_highlights":["Specific highlight with numbers","Another quantified insight","Third data point"],\n'
-    p += '  "top_risks":[{"risk":"Name","description":"1-2 sentence detail","severity":"High","likelihood":4,"impact":5}],\n'
-    p += '  "strategic_priorities":[{"priority":"Name","detail":"Detail","time_horizon":"Short-term"}],\n'
-    p += '  "competitive_scores":{"innovation":8,"market_position":9,"financial_health":8,"risk_profile":5},\n'
-    p += '  "management_tone":"Optimistic","management_tone_score":7,\n'
-    p += '  "bull_case":"2 sentences with specific catalysts","bear_case":"2 sentences with specific risks",\n'
-    p += '  "analyst_verdict":"1 sentence decisive verdict with price target reasoning",\n'
-    p += '  "wacc": 0.08, "growth_rate": 0.03, "fcf_base": 5000\n'
+    p += f'  "company_name": "{cn}", "fiscal_year": "TTM", "sector": "{sector}",\n'
+    p += '  "business_model": "<3 sentences on how the company makes money>",\n'
+    p += '  "key_segments": ["<segment>", "..."],\n'
+    p += '  "financial_highlights": ["<insight that quotes a number from the data>", "...3 items"],\n'
+    p += '  "top_risks": [{"risk": "<name>", "description": "<1-2 sentences>", "severity": "<High|Medium|Low>", "likelihood": <1-5>, "impact": <1-5>}],\n'
+    p += '  "strategic_priorities": [{"priority": "<name>", "detail": "<detail>", "time_horizon": "<Short-term|Medium-term|Long-term>"}],\n'
+    p += '  "competitive_scores": {"innovation": <1-10>, "market_position": <1-10>, "financial_health": <1-10>, "risk_profile": <1-10>},\n'
+    p += '  "score_notes": {"innovation": "<one-line reason>", "market_position": "<one-line reason>"},\n'
+    p += '  "management_tone": "<Optimistic|Cautious|Neutral|Defensive>", "management_tone_score": <1-10>,\n'
+    p += '  "bull_case": "<2 sentences with specific catalysts>", "bear_case": "<2 sentences with specific risks>",\n'
+    p += '  "analyst_verdict": "<1 balanced sentence on the single factor that matters most>",\n'
+    p += '  "wacc": <decimal>, "growth_rate": <decimal>, "fcf_base": <number>\n'
     p += '}\n'
-    p += f'IMPORTANT: fcf_base must be the ACTUAL Free Cash Flow in MILLIONS of {cur} (the reporting currency) from the data. Do NOT default to 5000.\n'
-    p += 'IMPORTANT: wacc and growth_rate must reflect THIS specific company, not generic defaults.\n'
-    p += 'IMPORTANT: All scores (1-10) and financial_highlights must use REAL numbers from the data below.\n'
-    p += 'If the live data below is incomplete, fill the gaps from your own knowledge of the company. Never return an error object.\n'
-    p += f'=== LIVE FINANCIAL DATA ===\n{ctx[:5000]}\n'
+    p += 'SCORING RUBRIC (integers, use the full 1-10 range and compare against sector peers):\n'
+    p += '  innovation: 1-3 laggard or commodity products, 4-6 keeps pace with peers, 7-8 leads in some areas, 9-10 defines its industry.\n'
+    p += '  market_position: 1-3 small or losing share, 4-6 mid-tier, 7-8 top-3 player, 9-10 dominant with pricing power.\n'
+    p += '  financial_health and risk_profile (10 = riskiest) are recomputed from reported data, so give your best estimate.\n'
+    p += '  management_tone_score: how confident the company\'s recent messaging is, 1 = very defensive, 10 = very confident.\n'
+    p += 'RULES:\n'
+    p += '  - analyst_verdict must NOT contain a buy, sell or hold rating, a price target or an upside percentage.\n'
+    p += f'  - fcf_base is free cash flow in MILLIONS of {cur}. Use the reported figure in the data when present.\n'
+    p += '  - Quote real numbers from the data in financial_highlights. Do not invent figures.\n'
+    p += '  - If the data is incomplete, fill gaps from your own knowledge of the company. Never return an error object.\n'
+    p += f'=== LIVE FINANCIAL DATA ===\n{ctx[:7000]}\n'
     return p
 
 def run_llm_live(ticker, prog):
@@ -680,6 +713,11 @@ def run_llm_live(ticker, prog):
         return None, None
     
     name, sector, ctx, cur = result
+    prog(0.2, f'Loading reported fundamentals for {name}...')
+    f = cached_fundamentals(ticker)
+    ctx += fund.context_block(f)
+    if f.get('financial_currency'):
+        cur = f['financial_currency']
     prog(0.3, f'Retrieved {len(ctx)} chars of financial context for {name}...')
     prompt = prompt_live(name, sector, ctx, cur)
     try:
@@ -687,27 +725,24 @@ def run_llm_live(ticker, prog):
     except llm.LLMUnavailable as e:
         st.error(str(e))
         return None, None
+    b = AnalystBrief(**fund.apply_to_brief(b.model_dump(), f))
     b.currency = cur
     prog(0.9, f"Validated Schema ✓ ({model.split('/')[-1]} via {llm.PROVIDER_NAMES[provider]})")
     return b, sector
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def cached_fundamentals(ticker):
+    return fund.fetch_fundamentals(ticker)
 
 
 def parse_brief(raw):
     """Extract the JSON object from an LLM reply and validate it as an AnalystBrief."""
     return AnalystBrief(**json.loads(llm.strip_reply(raw)))
 
-def simulate_dcf(fcf, wacc, g, years=5):
-    vals, pv = [], 0
-    for i in range(1, years+1):
-        cf = fcf * ((1 + g) ** i)
-        dcf = cf / ((1 + wacc) ** i)
-        vals.append(dcf)
-        pv += dcf
-    tv = (fcf * ((1 + g) ** years) * (1 + g)) / (wacc - g) if wacc > g else 0
-    pv_tv = tv / ((1 + wacc) ** years)
-    return pv + pv_tv, vals
+simulate_dcf = fund.simulate_dcf
 
-def build_sensitivity_table(fcf, wacc_base, g_base, years=5):
+def build_sensitivity_table(fcf, wacc_base, g_base, years=5, g1=None):
     wacc_steps = [round(wacc_base + delta, 4) for delta in [-0.02, -0.01, 0.0, 0.01, 0.02]]
     g_steps = [round(g_base + delta, 4) for delta in [-0.01, -0.005, 0.0, 0.005, 0.01]]
     rows = []
@@ -715,7 +750,7 @@ def build_sensitivity_table(fcf, wacc_base, g_base, years=5):
         row = {}
         for g in g_steps:
             if w > g and w > 0:
-                val, _ = simulate_dcf(fcf, w, g, years)
+                val, _ = simulate_dcf(fcf, w, g, years, g1)
                 row[f"g={g:.1%}"] = val
             else:
                 row[f"g={g:.1%}"] = None
@@ -968,7 +1003,7 @@ def _sanitize_text(text):
     replacements = {
         '\u2014': '--', '\u2013': '-', '\u2018': "'", '\u2019': "'",
         '\u201c': '"', '\u201d': '"', '\u2022': '*', '\u2026': '...',
-        '\u00a0': ' ', '\u2019': "'", '\u00e9': 'e', '\u00e8': 'e',
+        '\u00a0': ' ', '\u00e9': 'e', '\u00e8': 'e',
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
@@ -985,9 +1020,9 @@ def generate_report_pdf(brief, ticker, pv=None):
     pdf.ln(4)
     
     pdf.set_font('Helvetica', 'B', 13)
-    pdf.cell(0, 8, 'ANALYST VERDICT', new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, 'ANALYST TAKE (NO RATING)', new_x="LMARGIN", new_y="NEXT")
     pdf.set_font('Helvetica', '', 10)
-    pdf.multi_cell(0, 6, _sanitize_text(brief.analyst_verdict))
+    pdf.multi_cell(0, 6, _sanitize_text(fund.neutral_take(brief.analyst_verdict)))
     pdf.ln(3)
     
     pdf.set_font('Helvetica', 'B', 13)
@@ -1019,8 +1054,12 @@ def generate_report_pdf(brief, ticker, pv=None):
         pdf.cell(0, 8, 'DCF VALUATION', new_x="LMARGIN", new_y="NEXT")
         pdf.set_font('Helvetica', '', 10)
         cur = getattr(brief, 'currency', 'USD')
-        pdf.cell(0, 6, f'WACC: {brief.wacc:.1%}  |  Growth: {brief.growth_rate:.1%}  |  Base FCF: {fmt_money_m(brief.fcf_base, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
-        pdf.cell(0, 6, f'Estimated Intrinsic Value: {fmt_money_m(pv, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
+        g1 = brief.near_growth if brief.near_growth is not None else brief.growth_rate
+        pdf.cell(0, 6, f'WACC: {brief.wacc:.1%}  |  Growth: {g1:.1%} fading to {brief.growth_rate:.1%}  |  Base FCF: {fmt_money_m(brief.fcf_base, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6, f'Enterprise value ({fund.DCF_YEARS}-year DCF): {fmt_money_m(pv, cur, plain=True)}', new_x="LMARGIN", new_y="NEXT")
+        ps = fund.per_share_value(pv, brief.net_debt_m, brief.shares_m)
+        if ps is not None:
+            pdf.cell(0, 6, _sanitize_text(f'Equity value per share: {cur} {ps:,.2f}'), new_x="LMARGIN", new_y="NEXT")
     
     pdf.ln(6)
     pdf.set_font('Helvetica', 'I', 8)
@@ -1035,12 +1074,36 @@ def generate_report_pdf(brief, ticker, pv=None):
 # ─────────────────────────────────────────────
 BASE_CHART = dict(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(color='#9ca3af', family='"JetBrains Mono", monospace'))
 
+def scorecard_html(b):
+    """Four score cards. Computed scores list their inputs; AI estimates are labelled."""
+    cs = b.competitive_scores
+    basis, notes = b.score_basis or {}, b.score_notes or {}
+
+    def card(title, val, key, cls='', ai_default=''):
+        if basis.get(key):
+            sub = 'Computed · ' + ' · '.join(basis[key][:3])
+        else:
+            sub = 'AI estimate' + (f' · {notes[key]}' if notes.get(key) else ai_default)
+        return (f'<div class="m-card {cls}"><div class="m-title">{title}</div>'
+                f'<div class="m-val">{val}<span style="font-size:16px;color:#71717a">/10</span></div>'
+                f'<div class="m-sub" title="{_html_escape(sub)}">{_html_escape(sub)}</div></div>')
+
+    tone = f' · {b.management_tone}' if b.management_tone else ''
+    return ('<div class="metric-grid">'
+            + card('FINANCIAL HEALTH', cs.financial_health, 'financial_health', 'bull')
+            + card('RISK (10 = RISKIEST)', cs.risk_profile, 'risk_profile', 'bear')
+            + card('INNOVATION', cs.innovation, 'innovation')
+            + card('MARKET POSITION', cs.market_position, 'market_position')
+            + card('OUTLOOK TONE', f'{b.management_tone_score:g}', 'management_tone', ai_default=tone)
+            + '</div>')
+
+
 def c_dcf_sim(vals, tv, pv, years, currency='USD'):
     fig = go.Figure()
-    fig.add_trace(go.Bar(x=[f'Year {i}' for i in range(1, years+1)], y=vals, name='Projected Cash Flow', marker_color='#3b82f6', text=[fmt_money_m(v, currency) for v in vals], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
+    fig.add_trace(go.Bar(x=[f'Year {i}' for i in range(1, years+1)], y=vals, name='Cash flow (present value)', marker_color='#3b82f6', text=[fmt_money_m(v, currency) for v in vals], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
     fig.add_trace(go.Bar(x=['Terminal Value'], y=[tv], name='Terminal Value (Present)', marker_color='#8b5cf6', text=[fmt_money_m(tv, currency)], textposition='outside', textfont=dict(color='#9ca3af', size=10)))
-    fig.update_layout(**BASE_CHART, title=dict(text=f"TOTAL ESTIMATED VALUE: {fmt_money_m(pv, currency)}", font=dict(color='#fbbf24', size=16)), height=400, 
-                      margin=dict(l=0, r=0, t=50, b=0), yaxis=dict(gridcolor='#1f2937', zerolinecolor='#374151'), xaxis=dict(gridcolor='#1f2937'),
+    fig.update_layout(**BASE_CHART, title=dict(text=f"ENTERPRISE VALUE: {fmt_money_m(pv, currency)}", font=dict(color='#fbbf24', size=16)), height=400,
+                      margin=dict(l=0, r=0, t=50, b=0), yaxis=dict(gridcolor='#1f2937', zerolinecolor='#374151', title=f'{currency} millions, present value'), xaxis=dict(gridcolor='#1f2937'),
                       barmode='group')
     return fig
 
@@ -1153,6 +1216,7 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
                 <span style="color:#3b82f6; margin-right:8px;">🎯</span> 
                 <b>Want robust data instantly?</b> Load the pre-analyzed demo dataset.
             </div>
+        </div>
         ''')
         
         col_z, col_b, col_z2 = st.columns([1, 2, 1])
@@ -1167,36 +1231,30 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
                 st.success("✅ Demo loaded! View Tabs 2–5.")
                 time.sleep(1)
                 st.rerun()
-        st.html('</div>')
 
     # ── LIVE SEARCH BAR ──
-    st.html('''
-    <div style="max-width: 800px; margin: 0 auto;">
-        <div class="t-panel" style="padding: 32px; border-radius: 32px; background: rgba(16, 185, 129, 0.03); border-color: rgba(16, 185, 129, 0.1);">
-            <div style="font-size: 13px; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 20px; text-align: center;">
-                Initiate Live Analysis
-            </div>
-    ''')
-    
-    search_col1, search_col2 = st.columns([3, 1])
-    with search_col1:
-        search_ticker = st.text_input(
-            "TICKER", 
-            placeholder="Search by name or ticker (e.g. Apple, NVDA, Tesla, JPM)...",
-            label_visibility="collapsed",
-            key="search_ticker_input"
-        )
-    with search_col2:
-        analyze_btn = st.button("Analyze", width="stretch", type="primary", key="analyze_live_btn")
-    
-    st.html('''
+    with st.container(key="panel_search"):
+        st.html('''
+        <div style="font-size: 13px; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px; text-align: center;">
+            Initiate Live Analysis
         </div>
-        <div style="text-align: center; font-size: 12px; color: #71717a; margin-top: 16px;">
-            Search by company name or ticker symbol · Supports all major global exchanges
-        </div>
+        ''')
+        search_col1, search_col2 = st.columns([3, 1])
+        with search_col1:
+            search_ticker = st.text_input(
+                "TICKER",
+                placeholder="Search by name or ticker (e.g. Apple, NVDA, Tesla, JPM)...",
+                label_visibility="collapsed",
+                key="search_ticker_input"
+            )
+        with search_col2:
+            analyze_btn = st.button("Analyze", width="stretch", type="primary", key="analyze_live_btn")
+    st.html('''
+    <div style="text-align: center; font-size: 12px; color: #71717a; margin: -8px 0 24px 0;">
+        Search by company name or ticker symbol · Supports all major global exchanges
     </div>
     ''')
-    
+
     # Process live search
     if analyze_btn and search_ticker:
         # Resolve company name to ticker
@@ -1216,11 +1274,8 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
 </div>
                 ''')
         
-            with st.container():
-                st.html(f'''
-                <div class="t-panel">
-                    <div class="t-panel-header">PIPELINE EXECUTION LOG — {ticker_clean}</div>
-                ''')
+            with st.container(key="panel_pipeline"):
+                st.html(f'<div class="t-panel-header">PIPELINE EXECUTION LOG — {ticker_clean}</div>')
                 
                 pb = st.progress(0)
                 st_txt = st.empty()
@@ -1236,7 +1291,6 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
                     st.session_state.briefs[ticker_clean] = b
                     b_dict = b.model_dump()
                     st.session_state.macro_db[ticker_clean] = b_dict
-                    st.session_state.macro_db[ticker_clean]['sensitivity'] = {'rates': -0.2, 'inflation': -0.4, 'supply_chain': -0.1}
                     persist_to_db(ticker_clean, st.session_state.macro_db[ticker_clean])
                     
                     upd_live(1.0, "PROFILE GENERATED & PERSISTED ✓")
@@ -1244,29 +1298,20 @@ Enter any public ticker to generate an instant, comprehensive institutional anal
                     time.sleep(2)
                     pb.empty()
                     st_txt.empty()
-                
-                st.html('</div>')
     
     # Show currently loaded companies
     if st.session_state.briefs:
-        st.html('''
+        chips = ''.join(
+            f'''<div style="background:#0a0a0a; border:1px solid #1f2937; border-radius:6px; padding:10px; text-align:center;">
+                <div style="font-size:16px; font-weight:bold; color:#e5e7eb; font-family:'JetBrains Mono',monospace;">{_html_escape(tk)}</div>
+                <div style="font-size:11px; color:#6b7280;">{_html_escape(st.session_state.briefs[tk].sector)}</div>
+            </div>''' for tk in st.session_state.briefs)
+        st.html(f'''
         <div class="t-panel" style="border-left: 3px solid #fbbf24;">
-            <div class="t-panel-header" style="color: #fbbf24;">LOADED COMPANIES</div>
+            <div class="t-panel-header" style="color: #fbbf24;">LOADED COMPANIES ({len(st.session_state.briefs)})</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px;">{chips}</div>
+        </div>
         ''')
-        
-        loaded_tickers = list(st.session_state.briefs.keys())
-        cols = st.columns(min(len(loaded_tickers), 6))
-        for i, tk in enumerate(loaded_tickers):
-            with cols[i % 6]:
-                b = st.session_state.briefs[tk]
-                st.html(f'''
-                <div style="background:#0a0a0a; border:1px solid #1f2937; border-radius:6px; padding:10px; text-align:center; margin-bottom:8px;">
-                    <div style="font-size:16px; font-weight:bold; color:#e5e7eb; font-family:'JetBrains Mono',monospace;">{tk}</div>
-                    <div style="font-size:11px; color:#6b7280;">{b.sector}</div>
-                </div>
-                ''')
-        
-        st.html('</div>')
     
 
 
@@ -1293,12 +1338,10 @@ with tabs[1]:
         </div>
         ''')
     else:
-        st.html('<div style="display:flex; justify-content:flex-end; margin-bottom: 24px;">')
         _t2_tickers = list(st.session_state.briefs.keys())
         _t2_labels = [f"{st.session_state.briefs[t].company_name} ({t})" for t in _t2_tickers]
         _t2_sel = st.selectbox("ACTIVE ASSET", _t2_labels, key="t2_target", label_visibility="collapsed")
         target = _t2_tickers[_t2_labels.index(_t2_sel)] if _t2_sel in _t2_labels else _t2_tickers[0]
-        st.html('</div>')
         b = st.session_state.briefs[target]
         
         # LIVE MARKET DATA (yfinance)
@@ -1321,7 +1364,7 @@ with tabs[1]:
                     return str(v)
             
             st.html(f'''
-            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
+            <div class="live-strip">
                 <div style="flex:1; min-width:140px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:16px; padding:20px; text-align:center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
                     <div style="font-size:11px; color:#71717a; font-weight:600; letter-spacing:1px; margin-bottom:8px;">LIVE PRICE</div>
                     <div style="font-size:20px; color:#10b981; font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-0.5px;">{cs}{fmt_num(live['price'], decimals=2)}</div>
@@ -1353,58 +1396,33 @@ with tabs[1]:
         st.html('<div class="t-panel-header" style="margin-top:8px;">PRICE FORECAST // WALK-FORWARD VALIDATED</div>')
         render_forecast_panel(equity_spec(target, b.company_name, getattr(b, 'currency', 'USD')), key=f"eq_{target}", color='#3b82f6')
         
-        # Dense Metric Grid
-        st.html('<div class="metric-grid">')
-        html = f'''
-        <div class="m-card bull" style="background:rgba(16,185,129,0.05);">
-            <div class="m-title">MGMT CONVICTION</div>
-            <div class="m-val">{b.management_tone_score}<span style="font-size:16px;color:#71717a">/10</span></div>
-            <div class="m-sub">▲ {b.management_tone} Sentiment</div>
-        </div>
-        <div class="m-card">
-            <div class="m-title">FINANCIAL HEALTH</div>
-            <div class="m-val">{b.competitive_scores.financial_health}<span style="font-size:16px;color:#71717a">/10</span></div>
-            <div class="m-sub">Sector Benchmarked</div>
-        </div>
-        <div class="m-card bear" style="background:rgba(239,68,68,0.05);">
-            <div class="m-title">RISK PROFILE</div>
-            <div class="m-val">{b.competitive_scores.risk_profile}<span style="font-size:16px;color:#71717a">/10</span></div>
-            <div class="m-sub danger">▼ Volatility Active</div>
-        </div>
-        <div class="m-card">
-            <div class="m-title">INNOVATION SCORE</div>
-            <div class="m-val">{b.competitive_scores.innovation}<span style="font-size:16px;color:#71717a">/10</span></div>
-            <div class="m-sub">R&D Output Index</div>
-        </div>
-        '''
-        st.html(html + '</div>')
-        
+        # Scorecard: computed scores say which inputs they used; AI scores say so.
+        st.html(scorecard_html(b))
+
         c_left, c_right = st.columns([2, 1])
         with c_left:
+            hls = ''.join([f'<li class="insight-item">{_html_escape(h)}</li>' for h in b.financial_highlights])
             st.html(f'''
             <div class="t-panel">
-                <div class="t-panel-header">ANALYST VERDICT // EXEC SUMMARY</div>
-                <div class="verdict-box"><div class="verdict-text">{b.analyst_verdict}</div></div>
+                <div class="t-panel-header">ANALYST TAKE // NO RATING</div>
+                <div class="verdict-box"><div class="verdict-text">{_html_escape(fund.neutral_take(b.analyst_verdict))}</div></div>
+                <div class="t-panel-header" style="margin-top:32px;">CORE BUSINESS MODEL</div>
+                <div style="color:#d4d4d8; font-size:15px; line-height:1.7; margin-bottom: 32px; font-weight: 300;">{_html_escape(b.business_model)}</div>
+                <div class="t-panel-header">FINANCIAL HIGHLIGHTS</div>
+                <ul class="insight-list">{hls}</ul>
+            </div>
             ''')
-            
-            st.html('<div class="t-panel-header" style="margin-top:32px;">CORE BUSINESS MODEL</div>')
-            st.html(f'<div style="color:#d4d4d8; font-size:15px; line-height:1.7; margin-bottom: 32px; font-weight: 300;">{b.business_model}</div>')
-            
-            st.html('<div class="t-panel-header">FINANCIAL HIGHLIGHTS</div>')
-            hls = ''.join([f'<li class="insight-item">{h}</li>' for h in b.financial_highlights])
-            st.html(f'<ul class="insight-list">{hls}</ul>')
-            st.html("</div>")
         
         with c_right:
             st.html(f'''
             <div class="t-panel" style="border-top: 4px solid #10b981; background: linear-gradient(180deg, rgba(16,185,129,0.05) 0%, rgba(15,15,15,0.6) 100%);">
                 <div class="t-panel-header" style="color: #10b981; border-bottom:none;">BULL CASE SCENARIO</div>
-                <div style="font-size:14px; color:#d4d4d8; line-height:1.6; font-weight:300;">{b.bull_case}</div>
+                <div style="font-size:14px; color:#d4d4d8; line-height:1.6; font-weight:300;">{_html_escape(b.bull_case)}</div>
             </div>
             
             <div class="t-panel" style="border-top: 4px solid #ef4444; background: linear-gradient(180deg, rgba(239,68,68,0.05) 0%, rgba(15,15,15,0.6) 100%);">
                 <div class="t-panel-header" style="color: #ef4444; border-bottom:none;">BEAR CASE SCENARIO</div>
-                <div style="font-size:14px; color:#d4d4d8; line-height:1.6; font-weight:300;">{b.bear_case}</div>
+                <div style="font-size:14px; color:#d4d4d8; line-height:1.6; font-weight:300;">{_html_escape(b.bear_case)}</div>
             </div>
             ''')
         
@@ -1412,7 +1430,7 @@ with tabs[1]:
         
         # PDF Export
         try:
-            dcf_pv, _ = simulate_dcf(float(b.fcf_base), float(b.wacc), float(b.growth_rate), 5)
+            dcf_pv, _ = simulate_dcf(float(b.fcf_base), float(b.wacc), float(b.growth_rate), fund.DCF_YEARS, b.near_growth)
             pdf_bytes = generate_report_pdf(b, target, pv=dcf_pv)
             st.download_button(
                 label="📥 Export Analysis Report (PDF)",
@@ -1568,123 +1586,143 @@ with tabs[3]:
         </div>
         ''')
     else:
-        st.html('<div style="display:flex; justify-content:flex-end; margin-bottom: 10px;">')
         _t4_tickers = list(st.session_state.briefs.keys())
         _t4_labels = [f"{st.session_state.briefs[t].company_name} ({t})" for t in _t4_tickers]
         _t4_sel = st.selectbox("ACTIVE ASSET", _t4_labels, key="t4_target", label_visibility="collapsed")
         target_dcf = _t4_tickers[_t4_labels.index(_t4_sel)] if _t4_sel in _t4_labels else _t4_tickers[0]
-        st.html('</div>')
         b = st.session_state.briefs[target_dcf]
         _cur = getattr(b, 'currency', 'USD') or 'USD'
         
+        if b.dcf_note:
+            st.warning(b.dcf_note)
         dc1, dc2 = st.columns([1, 2])
-        with dc1:
-            st.html('<div class="t-panel">')
+        with dc1, st.container(key=f"panel_dcf_inputs_{target_dcf}"):
             st.html('<div class="t-panel-header">DCF VARIABLES</div>')
-            st.info("The Baseline Variables below were dynamically extracted by the LLM from the 10-K. Override them to model intrinsic value changes.")
-            
+            if b.score_basis or b.near_growth is not None:
+                st.info("Starting values come from reported financials: last fiscal year's free cash flow, "
+                        "a CAPM cost of capital from beta, and recent revenue growth. Override any of them.")
+            else:
+                st.info("Starting values were estimated by the AI. Override them with your own assumptions.")
+
             st.html('<div style="font-size: 10px; color: #6b7280; margin-bottom: 4px; margin-top: 12px;">DISCOUNT RATE (WACC)</div>')
             wacc = st.number_input("WACC", min_value=0.01, max_value=0.30, value=float(b.wacc), step=0.005, format="%.3f", label_visibility="collapsed", key=f"wacc_{target_dcf}", help="Weighted Average Cost of Capital. Determines the discount applied to future cash flows.")
-            
+
+            st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">NEAR-TERM FCF GROWTH (YEAR 1)</div>')
+            _g1_default = float(b.near_growth) if b.near_growth is not None else float(b.growth_rate)
+            g1 = st.number_input("Near-term growth", min_value=-0.20, max_value=0.40, value=_g1_default, step=0.01, format="%.3f", label_visibility="collapsed", key=f"g1_{target_dcf}", help="Growth in year 1. It fades in a straight line to the terminal rate by the final year.")
+
             st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">TERMINAL GROWTH RATE</div>')
-            g = st.number_input("Growth", min_value=-0.05, max_value=0.10, value=float(b.growth_rate), step=0.005, format="%.3f", label_visibility="collapsed", key=f"g_{target_dcf}", help="The expected perpetual growth rate of the asset after the projection horizon.")
-            
+            g = st.number_input("Growth", min_value=-0.05, max_value=0.10, value=float(b.growth_rate), step=0.005, format="%.3f", label_visibility="collapsed", key=f"g_{target_dcf}", help="The expected perpetual growth rate after the projection horizon. Keep it below long-run GDP growth.")
+
             st.html(f'<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">BASE FCF ({_cur} MILLIONS)</div>')
-            fcf = st.number_input("FCF", value=float(b.fcf_base), step=100.0, label_visibility="collapsed", key=f"fcf_{target_dcf}", help="Trailing Twelve Months (TTM) Free Cash Flow baseline.")
-            
+            fcf = st.number_input("FCF", value=float(b.fcf_base), step=100.0, label_visibility="collapsed", key=f"fcf_{target_dcf}", help="Free cash flow of the last fiscal year, the starting point of the projection.")
+
             st.html('<div style="font-size: 10px; color: #6b7280; margin: 16px 0 4px 0;">PROJECTION HORIZON (YRS)</div>')
-            years = st.slider("Years", 3, 10, 5, label_visibility="collapsed", key=f"yrs_{target_dcf}")
-            st.html('</div>')
-            
-        with dc2:
-            st.html('<div class="t-panel">')
+            years = st.slider("Years", 3, 15, fund.DCF_YEARS, label_visibility="collapsed", key=f"yrs_{target_dcf}")
+
+        with dc2, st.container(key=f"panel_dcf_value_{target_dcf}"):
             st.html('<div class="t-panel-header">INTRINSIC VALUE MODELER</div>')
-            pv, vals = simulate_dcf(fcf, wacc, g, years)
+            pv, vals = simulate_dcf(fcf, wacc, g, years, g1)
             tv = pv - sum(vals)
             st.plotly_chart(c_dcf_sim(vals, tv, pv, years, _cur), width="stretch")
-            
-            # Plain English Interpretation
+
+            per_share = fund.per_share_value(pv, b.net_debt_m, b.shares_m)
+            live_px = (fetch_live_data(target_dcf) or {}).get('price')
+            try:
+                live_px = float(live_px)
+            except (TypeError, ValueError):
+                live_px = None
+            if per_share is not None:
+                gap_txt = ''
+                if live_px:
+                    gap = per_share / live_px - 1
+                    color = '#10b981' if gap >= 0 else '#ef4444'
+                    gap_txt = (f' The market price is <b>{fmt_price(live_px, _cur)}</b>, so this model puts fair value '
+                               f'<b style="color:{color};">{abs(gap):.0%} {"above" if gap >= 0 else "below"}</b> it. '
+                               + ('A large gap below usually means the market expects faster or longer growth than these inputs; '
+                                  'try raising near-term growth or the horizon to see what the price implies.' if gap < -0.15 else ''))
+                value_txt = (f'Subtracting net debt of {fmt_money_m(b.net_debt_m or 0, _cur)} and dividing by '
+                             f'{b.shares_m:,.0f}M shares gives an equity value of <b style="color:#10b981;">'
+                             f'{fmt_price(per_share, _cur)} per share</b>.{gap_txt}')
+            else:
+                value_txt = 'Net debt or share count is unavailable for this company, so no per-share value is shown.'
             st.html(f'''
             <div style="font-size: 13px; color: #d1d5db; line-height: 1.8; padding: 12px; background: #0a0a0a; border: 1px solid #1f2937; border-radius: 4px; margin-top: 8px;">
-                <b style="color: #fbbf24;">What this means:</b> Based on the current inputs, the AI estimates that <b>{target_dcf}</b> is worth approximately <b style="color: #10b981;">{fmt_money_m(pv, _cur)}</b>. 
-                This is calculated by projecting {years} years of future cash flows (blue bars) and adding the present value of all cash flows beyond that horizon (purple bar = Terminal Value). 
-                Try adjusting the sliders on the left to see how different assumptions change the valuation.
+                <b style="color: #fbbf24;">What this means:</b> Projecting {years} years of free cash flow (blue bars, shown at today's value) and the value of everything after (purple bar) gives <b>{target_dcf}</b> an enterprise value of about <b style="color: #10b981;">{fmt_money_m(pv, _cur)}</b>. {value_txt}
             </div>
             ''')
-            st.html('</div>')
-        
+
         # CLASSICAL ANALYTICS: Monte Carlo Simulation
-        st.html('<div class="t-panel">')
-        st.html('<div class="t-panel-header">CLASSICAL ANALYTICS: MONTE CARLO SIMULATION (1,000 TRIALS)</div>')
-        st.info("This is a classical statistical method, not AI. It runs 1,000 randomized simulations of the DCF model by varying the WACC and Growth Rate within ±20% of your current inputs. The resulting distribution shows the range of possible valuations and the probability of each outcome.")
+        with st.container(key=f"panel_mc_{target_dcf}"):
+            st.html('<div class="t-panel-header">CLASSICAL ANALYTICS: MONTE CARLO SIMULATION (1,000 TRIALS)</div>')
+            st.info("This is a classical statistical method, not AI. It runs 1,000 randomized versions of the DCF above, drawing WACC and terminal growth around your current inputs (about ±15% and ±20%). The resulting distribution shows the range of possible valuations and the probability of each outcome.")
         
-        np.random.seed(42)
-        n_sims = 1000
-        wacc_range = np.random.normal(wacc, wacc * 0.15, n_sims)
-        wacc_range = np.clip(wacc_range, 0.01, 0.30)
-        g_range = np.random.normal(g, abs(g) * 0.20 + 0.005, n_sims)
-        g_range = np.clip(g_range, -0.05, 0.10)
+            np.random.seed(42)
+            n_sims = 1000
+            wacc_range = np.random.normal(wacc, wacc * 0.15, n_sims)
+            wacc_range = np.clip(wacc_range, 0.01, 0.30)
+            g_range = np.random.normal(g, abs(g) * 0.20 + 0.005, n_sims)
+            g_range = np.clip(g_range, -0.05, 0.10)
         
-        mc_results = []
-        for w_i, g_i in zip(wacc_range, g_range):
-            if w_i > g_i:
-                pv_i, _ = simulate_dcf(fcf, w_i, g_i, years)
-                mc_results.append(pv_i)
+            mc_results = []
+            for w_i, g_i in zip(wacc_range, g_range):
+                if w_i > g_i:
+                    pv_i, _ = simulate_dcf(fcf, w_i, g_i, years, g1)
+                    mc_results.append(pv_i)
         
-        mc_results = np.array(mc_results)
-        mc_results = mc_results[mc_results > 0]  # filter invalid
+            mc_results = np.array(mc_results)
+            mc_results = mc_results[mc_results > 0]  # filter invalid
         
-        if len(mc_results) > 10:
-            p5 = np.percentile(mc_results, 5)
-            p50 = np.percentile(mc_results, 50)
-            p95 = np.percentile(mc_results, 95)
+            if len(mc_results) > 10:
+                p5 = np.percentile(mc_results, 5)
+                p50 = np.percentile(mc_results, 50)
+                p95 = np.percentile(mc_results, 95)
             
-            fig_mc = go.Figure()
-            fig_mc.add_trace(go.Histogram(x=mc_results, nbinsx=50, marker_color='#3b82f6', opacity=0.7, name='Simulated Valuations'))
-            fig_mc.add_vline(x=p50, line_dash='dash', line_color='#fbbf24', annotation_text=f'Median: {fmt_money_m(p50, _cur)}', annotation_font_color='#fbbf24')
-            fig_mc.add_vline(x=p5, line_dash='dot', line_color='#ef4444', annotation_text=f'5th %: {fmt_money_m(p5, _cur)}', annotation_font_color='#ef4444')
-            fig_mc.add_vline(x=p95, line_dash='dot', line_color='#10b981', annotation_text=f'95th %: {fmt_money_m(p95, _cur)}', annotation_font_color='#10b981')
-            fig_mc.update_layout(**BASE_CHART, height=350, margin=dict(l=10, r=10, t=30, b=10),
-                                xaxis=dict(title=f'Estimated valuation ({_cur} millions)', gridcolor='#1f2937'),
-                                yaxis=dict(title='Frequency', gridcolor='#1f2937'),
-                                showlegend=False)
+                fig_mc = go.Figure()
+                fig_mc.add_trace(go.Histogram(x=mc_results, nbinsx=50, marker_color='#3b82f6', opacity=0.7, name='Simulated Valuations'))
+                fig_mc.add_vline(x=p50, line_dash='dash', line_color='#fbbf24', annotation_text=f'Median: {fmt_money_m(p50, _cur)}', annotation_font_color='#fbbf24')
+                fig_mc.add_vline(x=p5, line_dash='dot', line_color='#ef4444', annotation_text=f'5th %: {fmt_money_m(p5, _cur)}', annotation_font_color='#ef4444')
+                fig_mc.add_vline(x=p95, line_dash='dot', line_color='#10b981', annotation_text=f'95th %: {fmt_money_m(p95, _cur)}', annotation_font_color='#10b981')
+                fig_mc.update_layout(**BASE_CHART, height=350, margin=dict(l=10, r=10, t=30, b=10),
+                                    xaxis=dict(title=f'Estimated valuation ({_cur} millions)', gridcolor='#1f2937'),
+                                    yaxis=dict(title='Frequency', gridcolor='#1f2937'),
+                                    showlegend=False)
             
-            mc1, mc2 = st.columns([2, 1])
-            with mc1:
-                st.plotly_chart(fig_mc, width="stretch")
-            with mc2:
+                mc1, mc2 = st.columns([2, 1])
+                with mc1:
+                    st.plotly_chart(fig_mc, width="stretch")
+                with mc2:
+                    st.html(f'''
+                    <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 10px;">
+                        <div style="background: #0a0a0a; border: 1px solid #7f1d1d; border-radius: 6px; padding: 16px; text-align: center;">
+                            <div style="font-size: 11px; color: #ef4444; font-weight: bold; letter-spacing: 0.5px;">BEARISH SKEW (5th %ile)</div>
+                            <div style="font-size: 26px; color: #ef4444; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p5, _cur)}</div>
+                        </div>
+                        <div style="background: #0a0a0a; border: 1px solid #92400e; border-radius: 6px; padding: 16px; text-align: center;">
+                            <div style="font-size: 11px; color: #fbbf24; font-weight: bold; letter-spacing: 0.5px;">MEDIAN EXPECTATION</div>
+                            <div style="font-size: 26px; color: #fbbf24; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p50, _cur)}</div>
+                        </div>
+                        <div style="background: #0a0a0a; border: 1px solid #064e3b; border-radius: 6px; padding: 16px; text-align: center;">
+                            <div style="font-size: 11px; color: #10b981; font-weight: bold; letter-spacing: 0.5px;">BULLISH SKEW (95th %ile)</div>
+                            <div style="font-size: 26px; color: #10b981; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p95, _cur)}</div>
+                        </div>
+                    </div>
+                    ''')
+                
                 st.html(f'''
-                <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 10px;">
-                    <div style="background: #0a0a0a; border: 1px solid #7f1d1d; border-radius: 6px; padding: 16px; text-align: center;">
-                        <div style="font-size: 11px; color: #ef4444; font-weight: bold; letter-spacing: 0.5px;">BEARISH SKEW (5th %ile)</div>
-                        <div style="font-size: 26px; color: #ef4444; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p5, _cur)}</div>
-                    </div>
-                    <div style="background: #0a0a0a; border: 1px solid #92400e; border-radius: 6px; padding: 16px; text-align: center;">
-                        <div style="font-size: 11px; color: #fbbf24; font-weight: bold; letter-spacing: 0.5px;">MEDIAN EXPECTATION</div>
-                        <div style="font-size: 26px; color: #fbbf24; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p50, _cur)}</div>
-                    </div>
-                    <div style="background: #0a0a0a; border: 1px solid #064e3b; border-radius: 6px; padding: 16px; text-align: center;">
-                        <div style="font-size: 11px; color: #10b981; font-weight: bold; letter-spacing: 0.5px;">BULLISH SKEW (95th %ile)</div>
-                        <div style="font-size: 26px; color: #10b981; font-family: 'JetBrains Mono', monospace; font-weight: bold;">{fmt_money_m(p95, _cur)}</div>
-                    </div>
+                <div style="font-size: 12px; color: #9ca3af; margin-top: 16px; padding: 12px; background: #0a0a0a; border: 1px solid #1f2937; border-radius: 4px;">
+                    <b style="color: #fbbf24;">What this means:</b> Out of 1,000 randomized scenarios, {target_dcf}'s valuation falls between 
+                    <b style="color: #ef4444;">{fmt_money_m(p5, _cur)}</b> (pessimistic) and <b style="color: #10b981;">{fmt_money_m(p95, _cur)}</b> (optimistic) in 90% of scenarios.
+                    The median estimate is <b style="color: #fbbf24;">{fmt_money_m(p50, _cur)}</b>. The spread shows how much the answer depends on two inputs nobody knows precisely.
                 </div>
                 ''')
-                
-            st.html(f'''
-            <div style="font-size: 12px; color: #9ca3af; margin-top: 16px; padding: 12px; background: #0a0a0a; border: 1px solid #1f2937; border-radius: 4px;">
-                <b style="color: #fbbf24;">What this means:</b> Out of 1,000 randomized scenarios, {target_dcf}'s valuation falls between 
-                <b style="color: #ef4444;">{fmt_money_m(p5, _cur)}</b> (pessimistic) and <b style="color: #10b981;">{fmt_money_m(p95, _cur)}</b> (optimistic) with 90% confidence.
-                The median estimate is <b style="color: #fbbf24;">{fmt_money_m(p50, _cur)}</b>. This validates the point estimate against parameter uncertainty.
-            </div>
-            ''')
         
-        st.html('</div>')
         
         # SENSITIVITY ANALYSIS: WACC × Growth Rate Matrix
         st.html('<div class="t-panel-header" style="margin-top: 20px; margin-bottom: 12px;">SENSITIVITY ANALYSIS: WACC × GROWTH RATE MATRIX</div>')
         st.info("This classic equity research tool shows how the intrinsic value changes across different combinations of WACC (discount rate) and terminal growth rate. The highlighted cell is your current base case. Green = above base case; Red = below base case.")
         
-        sens_df = build_sensitivity_table(fcf, wacc, g, years)
+        sens_df = build_sensitivity_table(fcf, wacc, g, years, g1)
         base_val = pv
         
         # Format for display
@@ -1786,8 +1824,7 @@ with tabs[4]:
             avg_mgmt = sum([get_m(v) for v in sector_db.values()]) / len(sector_db)
             
             with c2:
-                st.html('<div class="metric-grid">')
-                html = f'''
+                html = f'''<div class="metric-grid">
                 <div class="m-card bull">
                     <div class="m-title">IND: INNO AVG</div>
                     <div class="m-val">{avg_inn:.1f}<span style="font-size:14px;color:#6b7280">/10</span></div>

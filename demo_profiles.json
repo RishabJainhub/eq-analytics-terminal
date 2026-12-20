@@ -60,22 +60,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 4
+      "financial_health": 8,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Apple Intelligence drives a super-cycle iPhone upgrade wave while services revenue accelerates past $120B, expanding margins and validating the ecosystem thesis. Vision Pro finds enterprise PMF.",
     "bear_case": "China revenue deteriorates under trade restrictions, App Store commissions are forced down by regulators, and consumers resist premium pricing in a weakening macro environment.",
-    "analyst_verdict": "BUY \u2014 Apple's fortress balance sheet, accelerating services mix, and AI-driven upgrade catalyst make it a core portfolio holding despite near-term China headwinds.",
-    "wacc": 0.085,
-    "growth_rate": 0.04,
-    "fcf_base": 110000,
+    "analyst_verdict": "Apple's fortress balance sheet, accelerating services mix, and AI-driven upgrade catalyst make it a core portfolio holding despite near-term China headwinds.",
+    "wacc": 0.0951,
+    "growth_rate": 0.025,
+    "fcf_base": 136056.0,
     "sensitivity": {
       "rates": -0.15,
       "inflation": -0.3,
       "supply_chain": -0.45
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.2x",
+        "current ratio 1.02",
+        "FCF margin 28%",
+        "ROE 142%",
+        "net margin 28%"
+      ],
+      "risk_profile": [
+        "beta 1.07",
+        "debt / equity 0.84",
+        "net debt / EBITDA 0.2x",
+        "net margin 28%",
+        "FCF margin 28%"
+      ]
+    },
+    "near_growth": 0.117,
+    "net_debt_m": 37756.997632,
+    "shares_m": 14532.182,
+    "currency": "USD"
   },
   "MSFT": {
     "company_name": "Microsoft Corporation",
@@ -138,22 +158,42 @@
     "competitive_scores": {
       "innovation": 9,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 3
+      "financial_health": 8,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 9,
     "bull_case": "Copilot adoption reaches 50%+ of Office 365 users, Azure AI revenue compounds at 35%+ annually, and Microsoft becomes the default enterprise AI platform, driving valuation to $4.5T.",
     "bear_case": "OpenAI partnership fractures, Copilot sees low enterprise adoption due to ROI concerns, and Azure growth decelerates to sub-20% as cloud commoditization intensifies.",
-    "analyst_verdict": "STRONG BUY \u2014 Microsoft is the best-positioned company in enterprise AI with diversified revenue streams, strong margin expansion, and the most comprehensive AI product suite.",
-    "wacc": 0.082,
-    "growth_rate": 0.045,
-    "fcf_base": 74000,
+    "analyst_verdict": "Microsoft is the best-positioned company in enterprise AI with diversified revenue streams, strong margin expansion, and the most comprehensive AI product suite.",
+    "wacc": 0.0934,
+    "growth_rate": 0.025,
+    "fcf_base": 66987.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.25,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.3x",
+        "current ratio 1.23",
+        "FCF margin 19%",
+        "ROE 34%",
+        "net margin 41%"
+      ],
+      "risk_profile": [
+        "beta 1.06",
+        "debt / equity 0.28",
+        "net debt / EBITDA 0.3x",
+        "net margin 41%",
+        "FCF margin 19%"
+      ]
+    },
+    "near_growth": 0.188,
+    "net_debt_m": 69421.99808,
+    "shares_m": 7426.194552,
+    "currency": "USD"
   },
   "TSLA": {
     "company_name": "Tesla, Inc.",
@@ -215,22 +255,42 @@
     "competitive_scores": {
       "innovation": 9,
       "market_position": 8,
-      "financial_health": 6,
-      "risk_profile": 7
+      "financial_health": 5,
+      "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 9,
     "bull_case": "FSD achieves Level 4 autonomy and the robotaxi network launches successfully, transforming Tesla from a car company into a high-margin mobility platform worth $2T+.",
     "bear_case": "EV competition commoditizes the market, margin compression continues, FSD remains stuck in supervised mode, and the valuation premium evaporates as growth decelerates.",
-    "analyst_verdict": "HOLD \u2014 Tesla's innovation pipeline is compelling but current valuation prices in flawless execution on FSD and robotaxi, leaving limited margin of safety.",
-    "wacc": 0.1,
-    "growth_rate": 0.06,
-    "fcf_base": 4400,
+    "analyst_verdict": "Tesla's innovation pipeline is compelling but current valuation prices in flawless execution on FSD and robotaxi, leaving limited margin of safety.",
+    "wacc": 0.1273,
+    "growth_rate": 0.025,
+    "fcf_base": 6220.0,
     "sensitivity": {
       "rates": 0.05,
       "inflation": -0.5,
       "supply_chain": -0.6
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -2.8x",
+        "current ratio 1.74",
+        "FCF margin 6%",
+        "ROE 4%",
+        "net margin 3%"
+      ],
+      "risk_profile": [
+        "beta 1.71",
+        "debt / equity 0.18",
+        "net debt / EBITDA -2.8x",
+        "net margin 3%",
+        "FCF margin 6%"
+      ]
+    },
+    "near_growth": -0.002,
+    "net_debt_m": -29002.000384,
+    "shares_m": 3952.757946,
+    "currency": "USD"
   },
   "GOOG": {
     "company_name": "Alphabet Inc.",
@@ -294,21 +354,41 @@
       "innovation": 9,
       "market_position": 10,
       "financial_health": 9,
-      "risk_profile": 5
+      "risk_profile": 2
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 7,
     "bull_case": "Gemini AI supercharges Search monetization, Google Cloud reaches Azure-level margins, and Waymo becomes a $100B standalone business, pushing Alphabet to $3.5T valuation.",
     "bear_case": "DOJ forces Search contract divestiture, AI search alternatives erode market share, and regulatory fines across EU and US compress margins and limit capital allocation flexibility.",
-    "analyst_verdict": "BUY \u2014 Despite antitrust overhang, Alphabet's AI capabilities, Cloud profitability inflection, and Waymo optionality create a compelling risk-reward at current multiples.",
-    "wacc": 0.088,
-    "growth_rate": 0.04,
-    "fcf_base": 72000,
+    "analyst_verdict": "Despite antitrust overhang, Alphabet's AI capabilities, Cloud profitability inflection, and Waymo optionality create a compelling risk-reward at current multiples.",
+    "wacc": 0.1,
+    "growth_rate": 0.025,
+    "fcf_base": 73266.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -0.6x",
+        "current ratio 2.79",
+        "FCF margin 16%",
+        "ROE 44%",
+        "net margin 50%"
+      ],
+      "risk_profile": [
+        "beta 1.20",
+        "debt / equity 0.22",
+        "net debt / EBITDA -0.6x",
+        "net margin 50%",
+        "FCF margin 16%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": -114767.003648,
+    "shares_m": 5579.0,
+    "currency": "USD"
   },
   "AMZN": {
     "company_name": "Amazon.com, Inc.",
@@ -371,22 +451,42 @@
     "competitive_scores": {
       "innovation": 9,
       "market_position": 10,
-      "financial_health": 8,
+      "financial_health": 6,
       "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "AWS AI workloads re-accelerate growth above 25%, advertising becomes a $80B business at 60%+ margins, and Amazon Health disrupts the $4T US healthcare market.",
     "bear_case": "AWS loses market share to specialized AI clouds, retail margins remain structurally thin, and antitrust actions force marketplace concessions that benefit competitors like Shopify and Walmart.",
-    "analyst_verdict": "BUY \u2014 Amazon's three-engine model (AWS + Advertising + Retail) provides diversified growth with margin expansion optionality that justifies the premium multiple.",
-    "wacc": 0.09,
-    "growth_rate": 0.04,
-    "fcf_base": 35000,
+    "analyst_verdict": "Amazon's three-engine model (AWS + Advertising + Retail) provides diversified growth with margin expansion optionality that justifies the premium multiple.",
+    "wacc": 0.1087,
+    "growth_rate": 0.025,
+    "fcf_base": 7695.0,
     "sensitivity": {
       "rates": -0.15,
       "inflation": -0.35,
       "supply_chain": -0.4
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.0x",
+        "current ratio 0.99",
+        "FCF margin 1%",
+        "ROE 27%",
+        "net margin 17%"
+      ],
+      "risk_profile": [
+        "beta 1.46",
+        "debt / equity 0.50",
+        "net debt / EBITDA 1.0x",
+        "net margin 17%",
+        "FCF margin 1%"
+      ]
+    },
+    "near_growth": 0.121,
+    "net_debt_m": 190614.994944,
+    "shares_m": 10813.138306,
+    "currency": "USD"
   },
   "META": {
     "company_name": "Meta Platforms, Inc.",
@@ -449,22 +549,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 5
+      "financial_health": 9,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "AI-powered ad targeting fully recovers post-ATT headwinds, WhatsApp Commerce unlocks $20B+ revenue from emerging markets, and AR glasses create an entirely new computing paradigm owned by Meta.",
     "bear_case": "Reality Labs losses accelerate without product-market fit, regulatory pressure forces data collection limitations in the EU, and younger demographics continue migrating to TikTok and decentralized social platforms.",
-    "analyst_verdict": "BUY \u2014 Meta's core advertising business is a cash generation machine with expanding margins, and the AI pivot is delivering measurable ROI despite Reality Labs drag.",
-    "wacc": 0.09,
-    "growth_rate": 0.035,
-    "fcf_base": 52000,
+    "analyst_verdict": "Meta's core advertising business is a cash generation machine with expanding margins, and the AI pivot is delivering measurable ROI despite Reality Labs drag.",
+    "wacc": 0.1018,
+    "growth_rate": 0.025,
+    "fcf_base": 46109.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.3x",
+        "current ratio 1.90",
+        "FCF margin 19%",
+        "ROE 32%",
+        "net margin 31%"
+      ],
+      "risk_profile": [
+        "beta 1.26",
+        "debt / equity 0.42",
+        "net debt / EBITDA 0.3x",
+        "net margin 31%",
+        "FCF margin 19%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 32393.003008,
+    "shares_m": 2214.472367,
+    "currency": "USD"
   },
   "NVDA": {
     "company_name": "NVIDIA Corporation",
@@ -528,21 +648,41 @@
       "innovation": 10,
       "market_position": 10,
       "financial_health": 10,
-      "risk_profile": 5
+      "risk_profile": 3
     },
     "management_tone": "Highly Optimistic",
     "management_tone_score": 10,
     "bull_case": "AI infrastructure spending continues at $300B+ annually, NVIDIA captures 80%+ share through Blackwell and CUDA lock-in, and inference revenue becomes a second growth engine driving $200B+ revenue.",
     "bear_case": "AI capex cycle peaks as hyperscalers shift to custom silicon, training demand saturates, and China export controls expand, causing revenue growth to decelerate sharply and compressing the premium multiple.",
-    "analyst_verdict": "BUY \u2014 NVIDIA is the foundational infrastructure provider for the AI revolution with unmatched competitive moats in hardware + software, though valuation requires continued hypergrowth execution.",
-    "wacc": 0.1,
-    "growth_rate": 0.05,
-    "fcf_base": 61000,
+    "analyst_verdict": "NVIDIA is the foundational infrastructure provider for the AI revolution with unmatched competitive moats in hardware + software, though valuation requires continued hypergrowth execution.",
+    "wacc": 0.1414,
+    "growth_rate": 0.025,
+    "fcf_base": 96676.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.15,
       "supply_chain": -0.55
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -0.2x",
+        "current ratio 4.08",
+        "FCF margin 27%",
+        "ROE 117%",
+        "net margin 63%"
+      ],
+      "risk_profile": [
+        "beta 2.32",
+        "debt / equity 0.15",
+        "net debt / EBITDA -0.2x",
+        "net margin 63%",
+        "FCF margin 27%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": -38017.998848,
+    "shares_m": 24000.0,
+    "currency": "USD"
   },
   "NFLX": {
     "company_name": "Netflix, Inc.",
@@ -604,22 +744,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 9,
-      "financial_health": 7,
-      "risk_profile": 4
+      "financial_health": 8,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Ad tier scales to $10B+ revenue at 70% margins, live sports drives engagement above 3 hours/day, and Netflix becomes the default global entertainment platform with 400M+ subscribers.",
     "bear_case": "Subscriber growth stalls at 300M, content cost inflation compresses margins, and a recession triggers mass subscription downgrades to the cheaper ad tier, diluting ARPU.",
-    "analyst_verdict": "BUY \u2014 Netflix has successfully pivoted from growth-at-all-costs to a profitable, cash-generative entertainment platform with multiple margin expansion levers ahead.",
-    "wacc": 0.09,
-    "growth_rate": 0.035,
-    "fcf_base": 7100,
+    "analyst_verdict": "Netflix has successfully pivoted from growth-at-all-costs to a profitable, cash-generative entertainment platform with multiple margin expansion levers ahead.",
+    "wacc": 0.117,
+    "growth_rate": 0.025,
+    "fcf_base": 9461.053,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.25,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.6x",
+        "current ratio 1.07",
+        "FCF margin 19%",
+        "ROE 53%",
+        "net margin 30%"
+      ],
+      "risk_profile": [
+        "beta 1.59",
+        "debt / equity 0.60",
+        "net debt / EBITDA 0.6x",
+        "net margin 30%",
+        "FCF margin 19%"
+      ]
+    },
+    "near_growth": 0.118,
+    "net_debt_m": 9306.835456,
+    "shares_m": 4106.325903,
+    "currency": "USD"
   },
   "CRM": {
     "company_name": "Salesforce, Inc.",
@@ -682,22 +842,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 9,
-      "financial_health": 8,
+      "financial_health": 6,
       "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Agentforce becomes the enterprise AI standard, Data Cloud drives 20%+ ARPU expansion, and margin expansion continues to 40%+ operating margins, re-rating the stock as a profitable compounder.",
     "bear_case": "AI-native CRM alternatives cannibalize Salesforce's traditional seat-based pricing, large enterprise deals stall, and the multi-cloud integration strategy fails to deliver unified customer experiences.",
-    "analyst_verdict": "HOLD \u2014 Salesforce's profitability transformation is impressive but growth deceleration and AI disruption risk balance the improved margin profile.",
-    "wacc": 0.085,
-    "growth_rate": 0.035,
-    "fcf_base": 12500,
+    "analyst_verdict": "Salesforce's profitability transformation is impressive but growth deceleration and AI disruption risk balance the improved margin profile.",
+    "wacc": 0.0908,
+    "growth_rate": 0.025,
+    "fcf_base": 14402.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.7x",
+        "current ratio 0.73",
+        "FCF margin 32%",
+        "ROE 19%",
+        "net margin 21%"
+      ],
+      "risk_profile": [
+        "beta 1.27",
+        "debt / equity 1.03",
+        "net debt / EBITDA 2.7x",
+        "net margin 21%",
+        "FCF margin 32%"
+      ]
+    },
+    "near_growth": 0.134,
+    "net_debt_m": 34936.998912,
+    "shares_m": 796.0,
+    "currency": "USD"
   },
   "ADBE": {
     "company_name": "Adobe Inc.",
@@ -759,22 +939,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 4
+      "financial_health": 8,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Firefly AI drives a creative tool upgrade supercycle, Adobe captures the enterprise marketing AI market through Experience Cloud, and Content Authenticity becomes an industry standard generating licensing revenue.",
     "bear_case": "Free AI tools erode Creative Cloud's value proposition, Canva and Figma win the prosumer segment, and enterprise marketing budgets shift to in-house AI solutions, compressing growth below 8%.",
-    "analyst_verdict": "HOLD \u2014 Adobe's AI integration is impressive but growing competition from free/low-cost alternatives and the Figma setback create uncertainty about sustainable premium pricing.",
-    "wacc": 0.085,
-    "growth_rate": 0.035,
-    "fcf_base": 8000,
+    "analyst_verdict": "Adobe's AI integration is impressive but growing competition from free/low-cost alternatives and the Figma setback create uncertainty about sustainable premium pricing.",
+    "wacc": 0.1071,
+    "growth_rate": 0.025,
+    "fcf_base": 9852.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.15,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.1x",
+        "current ratio 0.80",
+        "FCF margin 37%",
+        "ROE 61%",
+        "net margin 27%"
+      ],
+      "risk_profile": [
+        "beta 1.39",
+        "debt / equity 0.54",
+        "net debt / EBITDA 0.1x",
+        "net margin 27%",
+        "FCF margin 37%"
+      ]
+    },
+    "near_growth": 0.108,
+    "net_debt_m": 596.000256,
+    "shares_m": 389.2,
+    "currency": "USD"
   },
   "ORCL": {
     "company_name": "Oracle Corporation",
@@ -836,22 +1036,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 7,
-      "financial_health": 6,
-      "risk_profile": 5
+      "financial_health": 5,
+      "risk_profile": 8
     },
     "management_tone": "Highly Optimistic",
     "management_tone_score": 9,
     "bull_case": "OCI becomes the go-to platform for AI training workloads, multi-cloud database strategy captures $30B+ TAM, and healthcare cloud monetizes Cerner at scale, driving Oracle to $100B+ revenue.",
     "bear_case": "AI infrastructure demand normalizes, hyperscalers recapture GPU training share, high debt levels limit strategic flexibility, and legacy on-premise revenue declines accelerate.",
-    "analyst_verdict": "BUY \u2014 Oracle's AI infrastructure pivot and record backlog provide strong growth visibility, though elevated debt and capex create execution risk that warrants monitoring.",
-    "wacc": 0.085,
-    "growth_rate": 0.04,
+    "analyst_verdict": "Oracle's AI infrastructure pivot and record backlog provide strong growth visibility, though elevated debt and capex create execution risk that warrants monitoring.",
+    "wacc": 0.104,
+    "growth_rate": 0.025,
     "fcf_base": 13000,
     "sensitivity": {
       "rates": -0.2,
       "inflation": -0.25,
       "supply_chain": -0.3
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 3.9x",
+        "current ratio 0.96",
+        "FCF margin -30%",
+        "ROE 32%",
+        "net margin 23%"
+      ],
+      "risk_profile": [
+        "beta 1.81",
+        "debt / equity 2.30",
+        "net debt / EBITDA 3.9x",
+        "net margin 23%",
+        "FCF margin -30%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 153115.99616,
+    "shares_m": 3139.447,
+    "dcf_note": "Free cash flow was negative last fiscal year, so the DCF needs your own estimate of normal cash flow."
   },
   "INTC": {
     "company_name": "Intel Corporation",
@@ -914,22 +1134,42 @@
     "competitive_scores": {
       "innovation": 5,
       "market_position": 5,
-      "financial_health": 4,
-      "risk_profile": 8
+      "financial_health": 5,
+      "risk_profile": 6
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 5,
     "bull_case": "Intel 18A achieves process parity, IFS wins major foundry contracts, and the CHIPS Act creates a geopolitical moat making Intel the strategic Western alternative to TSMC.",
     "bear_case": "Process technology remains behind, foundry strategy fails to attract customers, AI market share continues eroding, and cash burn from fab construction forces dilutive financing.",
-    "analyst_verdict": "SELL \u2014 Intel's turnaround requires flawless multi-year execution against well-funded competitors, and current cash burn provides no margin of safety for investors.",
-    "wacc": 0.1,
-    "growth_rate": 0.02,
+    "analyst_verdict": "Intel's turnaround requires flawless multi-year execution against well-funded competitors, and current cash burn provides no margin of safety for investors.",
+    "wacc": 0.1291,
+    "growth_rate": 0.025,
     "fcf_base": -3500,
     "sensitivity": {
       "rates": -0.25,
       "inflation": -0.35,
       "supply_chain": -0.5
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -0.2x",
+        "current ratio 2.21",
+        "FCF margin -8%",
+        "ROE -10%",
+        "net margin -20%"
+      ],
+      "risk_profile": [
+        "beta 2.44",
+        "debt / equity 0.38",
+        "net debt / EBITDA -0.2x",
+        "net margin -20%",
+        "FCF margin -8%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": -3870.998528,
+    "shares_m": 5315.0,
+    "dcf_note": "Free cash flow was negative last fiscal year, so the DCF needs your own estimate of normal cash flow."
   },
   "AMD": {
     "company_name": "Advanced Micro Devices, Inc.",
@@ -991,22 +1231,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 7,
-      "financial_health": 7,
-      "risk_profile": 5
+      "financial_health": 8,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "MI300X/MI350 wins expand share to 20%+ of AI GPU market, EPYC continues taking server CPU share from Intel, and ROCm achieves CUDA-competitive developer adoption.",
     "bear_case": "NVIDIA's Blackwell architecture extends performance gap, MI300X demand proves to be a one-time hedging play by hyperscalers, and PC market weakness persists.",
-    "analyst_verdict": "BUY \u2014 AMD is the strongest credible challenger to NVIDIA in AI GPUs with proven execution in server CPUs, though the CUDA moat remains a formidable barrier.",
-    "wacc": 0.095,
-    "growth_rate": 0.045,
-    "fcf_base": 5200,
+    "analyst_verdict": "AMD is the strongest credible challenger to NVIDIA in AI GPUs with proven execution in server CPUs, though the CUDA moat remains a formidable barrier.",
+    "wacc": 0.1415,
+    "growth_rate": 0.025,
+    "fcf_base": 6735.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.4
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -0.6x",
+        "current ratio 2.73",
+        "FCF margin 15%",
+        "ROE 12%",
+        "net margin 17%"
+      ],
+      "risk_profile": [
+        "beta 2.57",
+        "debt / equity 0.13",
+        "net debt / EBITDA -0.6x",
+        "net margin 17%",
+        "FCF margin 15%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": -6565.000192,
+    "shares_m": 1655.065573,
+    "currency": "USD"
   },
   "CSCO": {
     "company_name": "Cisco Systems, Inc.",
@@ -1069,22 +1329,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 8,
-      "financial_health": 8,
-      "risk_profile": 3
+      "financial_health": 7,
+      "risk_profile": 2
     },
     "management_tone": "Neutral",
     "management_tone_score": 6,
     "bull_case": "AI data center networking becomes a $15B+ revenue opportunity for Cisco, Splunk integration succeeds in creating a security platform leader, and subscription transition drives margin expansion to 35%+.",
     "bear_case": "Enterprise networking spending remains weak, Arista and HPE-Juniper win the AI networking build, and Splunk integration stumbles, creating a $28B write-down risk.",
-    "analyst_verdict": "HOLD \u2014 Cisco's recurring revenue transition and AI networking opportunity provide stability, but muted growth and integration execution risk limit near-term upside.",
-    "wacc": 0.08,
+    "analyst_verdict": "Cisco's recurring revenue transition and AI networking opportunity provide stability, but muted growth and integration execution risk limit near-term upside.",
+    "wacc": 0.0905,
     "growth_rate": 0.025,
-    "fcf_base": 13000,
+    "fcf_base": 12767.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.15,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.8x",
+        "current ratio 0.96",
+        "FCF margin 19%",
+        "ROE 30%",
+        "net margin 22%"
+      ],
+      "risk_profile": [
+        "beta 1.01",
+        "debt / equity 0.61",
+        "net debt / EBITDA 0.8x",
+        "net margin 22%",
+        "FCF margin 19%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 15608.000512,
+    "shares_m": 3942.448184,
+    "currency": "USD"
   },
   "IBM": {
     "company_name": "International Business Machines Corporation",
@@ -1146,22 +1426,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 6,
-      "financial_health": 7,
+      "financial_health": 5,
       "risk_profile": 4
     },
     "management_tone": "Neutral",
     "management_tone_score": 6,
     "bull_case": "watsonx becomes the enterprise AI standard for regulated industries, Red Hat achieves Azure-level growth at premium margins, and quantum computing creates an entirely new revenue stream.",
     "bear_case": "Consulting revenue declines as AI automates advisory work, watsonx fails to compete with hyperscaler AI platforms, and IBM returns to negative organic growth.",
-    "analyst_verdict": "HOLD \u2014 IBM's dividend yield and hybrid cloud positioning provide stability, but low growth and fierce AI competition limit capital appreciation potential.",
-    "wacc": 0.08,
+    "analyst_verdict": "IBM's dividend yield and hybrid cloud positioning provide stability, but low growth and fierce AI competition limit capital appreciation potential.",
+    "wacc": 0.074,
     "growth_rate": 0.025,
-    "fcf_base": 12700,
+    "fcf_base": 11455.0,
     "sensitivity": {
       "rates": -0.15,
       "inflation": -0.2,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 3.4x",
+        "current ratio 0.85",
+        "FCF margin 16%",
+        "ROE 35%",
+        "net margin 16%"
+      ],
+      "risk_profile": [
+        "beta 0.78",
+        "debt / equity 1.85",
+        "net debt / EBITDA 3.4x",
+        "net margin 16%",
+        "FCF margin 16%"
+      ]
+    },
+    "near_growth": 0.047,
+    "net_debt_m": 56082.00192,
+    "shares_m": 945.120805,
+    "currency": "USD"
   },
   "JPM": {
     "company_name": "JPMorgan Chase & Co.",
@@ -1224,21 +1524,34 @@
       "innovation": 8,
       "market_position": 10,
       "financial_health": 9,
-      "risk_profile": 4
+      "risk_profile": 2
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 7,
     "bull_case": "JPM's scale advantages widen as smaller banks consolidate, AI-driven efficiency gains expand ROE above 20%, and international consumer banking creates a second growth engine.",
     "bear_case": "Credit losses accelerate beyond provisions, NII declines 15%+ as rates normalize, and regulatory capital requirements force $20B+ in retained earnings, killing buyback capacity.",
-    "analyst_verdict": "BUY \u2014 JPMorgan's best-in-class management, diversified revenue streams, and fortress balance sheet justify a premium valuation among global banks.",
-    "wacc": 0.095,
-    "growth_rate": 0.03,
+    "analyst_verdict": "JPMorgan's best-in-class management, diversified revenue streams, and fortress balance sheet justify a premium valuation among global banks.",
+    "wacc": 0.0637,
+    "growth_rate": 0.025,
     "fcf_base": 58000,
     "sensitivity": {
       "rates": 0.2,
       "inflation": -0.15,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 18%",
+        "net margin 35%"
+      ],
+      "risk_profile": [
+        "beta 1.03",
+        "net margin 35%"
+      ]
+    },
+    "near_growth": 0.102,
+    "shares_m": 2655.609509,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "BAC": {
     "company_name": "Bank of America Corporation",
@@ -1301,21 +1614,34 @@
       "innovation": 7,
       "market_position": 8,
       "financial_health": 7,
-      "risk_profile": 5
+      "risk_profile": 3
     },
     "management_tone": "Neutral",
     "management_tone_score": 6,
     "bull_case": "NII stabilizes as deposit costs peak, wealth management inflows accelerate, and digital banking efficiency drives cost-to-income ratio below 55%.",
     "bear_case": "Rate cuts compress NII by $10B+, unrealized bond losses force capital-raising actions, and credit deterioration in commercial real estate drives elevated provisions.",
-    "analyst_verdict": "HOLD \u2014 Bank of America offers value at current levels but rate sensitivity and unrealized losses create near-term headwinds that limit upside potential.",
-    "wacc": 0.095,
+    "analyst_verdict": "Bank of America offers value at current levels but rate sensitivity and unrealized losses create near-term headwinds that limit upside potential.",
+    "wacc": 0.0622,
     "growth_rate": 0.025,
     "fcf_base": 25000,
     "sensitivity": {
       "rates": 0.25,
       "inflation": -0.2,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 11%",
+        "net margin 28%"
+      ],
+      "risk_profile": [
+        "beta 1.19",
+        "net margin 28%"
+      ]
+    },
+    "near_growth": 0.034,
+    "shares_m": 6900.209006,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "GS": {
     "company_name": "The Goldman Sachs Group, Inc.",
@@ -1376,28 +1702,41 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 6
+      "financial_health": 9,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "M&A supercycle drives advisory fees to $12B+, AWM reaches 15%+ operating margins at scale, and Goldman becomes the dominant platform for institutional alternatives distribution.",
     "bear_case": "Capital markets freeze, trading revenue declines 30%+, AWM fundraising slows as LP appetite for alternatives wanes, and the consumer banking exit creates lingering losses.",
-    "analyst_verdict": "BUY \u2014 Goldman's refocus on institutional strengths, growing management fee base, and M&A recovery create an attractive risk-reward for cyclical recovery positioning.",
-    "wacc": 0.1,
-    "growth_rate": 0.03,
+    "analyst_verdict": "Goldman's refocus on institutional strengths, growing management fee base, and M&A recovery create an attractive risk-reward for cyclical recovery positioning.",
+    "wacc": 0.06,
+    "growth_rate": 0.025,
     "fcf_base": 12000,
     "sensitivity": {
       "rates": 0.1,
       "inflation": -0.15,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 18%",
+        "net margin 31%"
+      ],
+      "risk_profile": [
+        "beta 1.28",
+        "net margin 31%"
+      ]
+    },
+    "near_growth": 0.2,
+    "shares_m": 288.434583,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "V": {
     "company_name": "Visa Inc.",
     "fiscal_year": "FY2024",
     "sector": "Financial Services",
-    "business_model": "Visa operates the world's largest electronic payment network, processing 212B+ transactions annually across 200+ countries. Revenue is generated through payment volume fees, transaction processing fees, and international cross-border transaction fees. Visa does not take credit risk \u2014 it earns fees for facilitating payments between merchants, banks, and consumers.",
+    "business_model": "Visa operates the world's largest electronic payment network, processing 212B+ transactions annually across 200+ countries. Revenue is generated through payment volume fees, transaction processing fees, and international cross-border transaction fees. Visa does not take credit risk — it earns fees for facilitating payments between merchants, banks, and consumers.",
     "key_segments": [
       "Payment Volume Fees",
       "Transaction Processing",
@@ -1406,7 +1745,7 @@
     ],
     "financial_highlights": [
       "Net revenue of $36B in FY2024, up 10% YoY driven by 8% payment volume growth and cross-border recovery",
-      "Operating margin of 67% \u2014 one of the highest in the S&P 500 reflecting the network's operating leverage",
+      "Operating margin of 67% — one of the highest in the S&P 500 reflecting the network's operating leverage",
       "Cross-border volume grew 15% as international travel spending continued normalizing post-pandemic",
       "Free cash flow of $20B enabling $16B+ in capital returns through buybacks and dividends"
     ],
@@ -1454,21 +1793,34 @@
       "innovation": 7,
       "market_position": 10,
       "financial_health": 10,
-      "risk_profile": 3
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Digital payment penetration expands to 60%+ of global consumer spending, B2B payments unlock $5B+ incremental revenue, and Visa maintains pricing power despite regulatory scrutiny.",
     "bear_case": "Government instant payment networks (UPI, PIX, FedNow) gain critical mass, DOJ lawsuit forces fee concessions, and crypto/stablecoin networks capture cross-border remittance volumes.",
-    "analyst_verdict": "BUY \u2014 Visa's unmatched global network, 67% margins, and secular tailwind from cash-to-digital conversion make it a premium compounder with limited downside risk.",
-    "wacc": 0.08,
-    "growth_rate": 0.04,
+    "analyst_verdict": "Visa's unmatched global network, 67% margins, and secular tailwind from cash-to-digital conversion make it a premium compounder with limited downside risk.",
+    "wacc": 0.0799,
+    "growth_rate": 0.025,
     "fcf_base": 20000,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 64%",
+        "net margin 51%"
+      ],
+      "risk_profile": [
+        "beta 0.77",
+        "net margin 51%"
+      ]
+    },
+    "near_growth": 0.132,
+    "shares_m": 1722.972355,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "MA": {
     "company_name": "Mastercard Incorporated",
@@ -1530,22 +1882,35 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 3
+      "financial_health": 10,
+      "risk_profile": 1
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Services revenue compounds at 20%+ driving margin expansion, multi-rail strategy future-proofs against real-time payment disruption, and digital identity becomes a multi-billion-dollar platform.",
     "bear_case": "A2A payments gain market share in Europe, regulatory actions compress fees globally, and fintech platforms successfully disintermediate card networks for e-commerce transactions.",
-    "analyst_verdict": "BUY \u2014 Mastercard's growing services portfolio, multi-rail flexibility, and secular cash-to-digital trend provide durable double-digit growth with best-in-class capital returns.",
-    "wacc": 0.085,
-    "growth_rate": 0.04,
+    "analyst_verdict": "Mastercard's growing services portfolio, multi-rail flexibility, and secular cash-to-digital trend provide durable double-digit growth with best-in-class capital returns.",
+    "wacc": 0.0787,
+    "growth_rate": 0.025,
     "fcf_base": 13000,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 231%",
+        "net margin 47%"
+      ],
+      "risk_profile": [
+        "beta 0.75",
+        "net margin 47%"
+      ]
+    },
+    "near_growth": 0.14,
+    "shares_m": 864.657109,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "BRK-B": {
     "company_name": "Berkshire Hathaway Inc.",
@@ -1608,22 +1973,35 @@
     "competitive_scores": {
       "innovation": 5,
       "market_position": 9,
-      "financial_health": 10,
-      "risk_profile": 3
+      "financial_health": 6,
+      "risk_profile": 1
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 6,
     "bull_case": "Buffett deploys $100B+ in a great acquisition at distressed valuations, insurance underwriting profits compound, and the next generation of leadership maintains the capital allocation framework.",
     "bear_case": "Succession triggers conglomerate discount widening, catastrophe losses deplete insurance reserves, and the inability to deploy cash productively results in sub-market returns.",
-    "analyst_verdict": "BUY \u2014 Berkshire's unmatched balance sheet, $334B in dry powder, and diversified earnings streams provide rare downside protection with significant optionality for capital deployment.",
-    "wacc": 0.08,
-    "growth_rate": 0.03,
+    "analyst_verdict": "Berkshire's unmatched balance sheet, $334B in dry powder, and diversified earnings streams provide rare downside protection with significant optionality for capital deployment.",
+    "wacc": 0.0676,
+    "growth_rate": 0.025,
     "fcf_base": 40600,
     "sensitivity": {
       "rates": 0.1,
       "inflation": -0.15,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 11%",
+        "net margin 19%"
+      ],
+      "risk_profile": [
+        "beta 0.55",
+        "net margin 19%"
+      ]
+    },
+    "near_growth": 0.112,
+    "shares_m": 1403.805594,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "C": {
     "company_name": "Citigroup Inc.",
@@ -1686,22 +2064,35 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 7,
-      "financial_health": 6,
-      "risk_profile": 6
+      "financial_health": 7,
+      "risk_profile": 3
     },
     "management_tone": "Neutral",
     "management_tone_score": 5,
     "bull_case": "Restructuring delivers 12%+ ROE by 2026, TTS maintains dominance in cross-border payments, and the stock re-rates from 0.6x tangible book value to 1.0x+ as execution proves out.",
     "bear_case": "Transformation stalls, consent order remediation costs exceed estimates, geopolitical disruption forces further market exits, and ROE remains stuck below 10%.",
-    "analyst_verdict": "HOLD \u2014 Citi trades at a steep discount to peers for good reason, but the turnaround optionality is significant if Jane Fraser's restructuring delivers on ROE targets.",
-    "wacc": 0.1,
+    "analyst_verdict": "Citi trades at a steep discount to peers for good reason, but the turnaround optionality is significant if Jane Fraser's restructuring delivers on ROE targets.",
+    "wacc": 0.06,
     "growth_rate": 0.025,
     "fcf_base": 15000,
     "sensitivity": {
       "rates": 0.15,
       "inflation": -0.2,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 9%",
+        "net margin 23%"
+      ],
+      "risk_profile": [
+        "beta 1.16",
+        "net margin 23%"
+      ]
+    },
+    "near_growth": 0.08,
+    "shares_m": 1655.204519,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "WFC": {
     "company_name": "Wells Fargo & Company",
@@ -1763,22 +2154,35 @@
     "competitive_scores": {
       "innovation": 5,
       "market_position": 7,
-      "financial_health": 7,
-      "risk_profile": 6
+      "financial_health": 8,
+      "risk_profile": 2
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 6,
     "bull_case": "Asset cap is lifted in 2025, unleashing pent-up growth and re-rating the stock to peer-level multiples, while CIB buildout gains traction and efficiency ratio reaches 55%.",
     "bear_case": "Asset cap removal is further delayed, NII compression accelerates, and additional regulatory penalties emerge from legacy compliance failures.",
-    "analyst_verdict": "BUY \u2014 Wells Fargo's deep discount to book value prices in the asset cap headwind, creating significant upside optionality when regulatory constraints are eventually lifted.",
-    "wacc": 0.095,
+    "analyst_verdict": "Wells Fargo's deep discount to book value prices in the asset cap headwind, creating significant upside optionality when regulatory constraints are eventually lifted.",
+    "wacc": 0.06,
     "growth_rate": 0.025,
     "fcf_base": 18000,
     "sensitivity": {
       "rates": 0.2,
       "inflation": -0.15,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 13%",
+        "net margin 28%"
+      ],
+      "risk_profile": [
+        "beta 0.92",
+        "net margin 28%"
+      ]
+    },
+    "near_growth": 0.004,
+    "shares_m": 3001.850317,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "MS": {
     "company_name": "Morgan Stanley",
@@ -1839,22 +2243,35 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 4
+      "financial_health": 9,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Wealth management AUM reaches $10T, pretax margins expand to 35%, and Morgan Stanley sustains 17%+ ROE, justifying a 14x P/E premium to pure-play banks.",
     "bear_case": "Markets sell off sharply reducing trading revenue and wealth management asset values, NNA stalls, and competition for advisors drives up compensation ratios.",
-    "analyst_verdict": "BUY \u2014 Morgan Stanley's wealth management transformation provides earnings durability that peers lack, with cyclical upside from institutional securities recovery.",
-    "wacc": 0.095,
-    "growth_rate": 0.035,
+    "analyst_verdict": "Morgan Stanley's wealth management transformation provides earnings durability that peers lack, with cyclical upside from institutional securities recovery.",
+    "wacc": 0.0637,
+    "growth_rate": 0.025,
     "fcf_base": 14000,
     "sensitivity": {
       "rates": 0.1,
       "inflation": -0.15,
       "supply_chain": -0.05
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 18%",
+        "net margin 26%"
+      ],
+      "risk_profile": [
+        "beta 1.23",
+        "net margin 26%"
+      ]
+    },
+    "near_growth": 0.108,
+    "shares_m": 1563.043865,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "AXP": {
     "company_name": "American Express Company",
@@ -1917,21 +2334,34 @@
       "innovation": 7,
       "market_position": 8,
       "financial_health": 9,
-      "risk_profile": 4
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Millennial/Gen Z cohort drives sustained 10%+ revenue growth, premium positioning defends pricing power, and international expansion unlocks new growth vectors while SMB platform creates competitive moat.",
     "bear_case": "Premium card competition erodes pricing power, an economic downturn reduces travel & entertainment spend (T&E represents 30%+ of billings), and credit losses normalize above pre-pandemic levels.",
-    "analyst_verdict": "BUY \u2014 American Express's premium brand, closed-loop data advantages, and successful generational shift position it for continued double-digit earnings growth with best-in-class ROE.",
-    "wacc": 0.09,
-    "growth_rate": 0.035,
+    "analyst_verdict": "American Express's premium brand, closed-loop data advantages, and successful generational shift position it for continued double-digit earnings growth with best-in-class ROE.",
+    "wacc": 0.0845,
+    "growth_rate": 0.025,
     "fcf_base": 14000,
     "sensitivity": {
       "rates": 0.05,
       "inflation": -0.15,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "ROE 36%",
+        "net margin 17%"
+      ],
+      "risk_profile": [
+        "beta 1.07",
+        "net margin 17%"
+      ]
+    },
+    "near_growth": 0.113,
+    "shares_m": 670.552018,
+    "dcf_note": "A free-cash-flow DCF does not suit banks and insurers; treat this valuation as illustrative."
   },
   "JNJ": {
     "company_name": "Johnson & Johnson",
@@ -1994,22 +2424,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 3
+      "financial_health": 7,
+      "risk_profile": 2
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 7,
     "bull_case": "Pipeline assets successfully replace Stelara revenue, OTTAVA robotic surgery gains share from Intuitive, and strategic M&A adds $10B+ in peak sales potential.",
     "bear_case": "Stelara biosimilar erosion exceeds estimates, talc litigation forces a multi-billion settlement, and IRA drug pricing negotiations compress pharma margins.",
-    "analyst_verdict": "BUY \u2014 J&J's diversified healthcare portfolio, fortress balance sheet, and deep pipeline provide defensive growth with 3%+ dividend yield.",
-    "wacc": 0.075,
-    "growth_rate": 0.03,
-    "fcf_base": 18000,
+    "analyst_verdict": "J&J's diversified healthcare portfolio, fortress balance sheet, and deep pipeline provide defensive growth with 3%+ dividend yield.",
+    "wacc": 0.066,
+    "growth_rate": 0.025,
+    "fcf_base": 19313.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.8x",
+        "current ratio 1.02",
+        "FCF margin 19%",
+        "ROE 20%",
+        "net margin 16%"
+      ],
+      "risk_profile": [
+        "beta 0.20",
+        "debt / equity 0.55",
+        "net debt / EBITDA 0.8x",
+        "net margin 16%",
+        "FCF margin 19%"
+      ]
+    },
+    "near_growth": 0.059,
+    "net_debt_m": 27423.000576,
+    "shares_m": 2407.310266,
+    "currency": "USD"
   },
   "UNH": {
     "company_name": "UnitedHealth Group Incorporated",
@@ -2071,22 +2521,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 10,
-      "financial_health": 9,
+      "financial_health": 4,
       "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Optum's care delivery model proves structurally superior, AI reduces medical costs by 200bps, and UNH compounds earnings at 15%+ annually through 2030.",
     "bear_case": "PBM reform legislation compresses OptumRx margins, cyberattack remediation costs persist, and medical cost ratio deteriorates as utilization trends accelerate beyond pricing.",
-    "analyst_verdict": "BUY \u2014 UnitedHealth's vertically integrated model and unmatched scale create a healthcare platform with structural competitive advantages and visible double-digit earnings growth.",
-    "wacc": 0.08,
-    "growth_rate": 0.035,
-    "fcf_base": 24000,
+    "analyst_verdict": "UnitedHealth's vertically integrated model and unmatched scale create a healthcare platform with structural competitive advantages and visible double-digit earnings growth.",
+    "wacc": 0.0655,
+    "growth_rate": 0.025,
+    "fcf_base": 16075.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.15,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.6x",
+        "current ratio 0.74",
+        "FCF margin 4%",
+        "ROE 16%",
+        "net margin 4%"
+      ],
+      "risk_profile": [
+        "beta 0.56",
+        "debt / equity 0.70",
+        "net debt / EBITDA 1.6x",
+        "net margin 4%",
+        "FCF margin 4%"
+      ]
+    },
+    "near_growth": -0.004,
+    "net_debt_m": 45781.997568,
+    "shares_m": 896.022611,
+    "currency": "USD"
   },
   "PFE": {
     "company_name": "Pfizer Inc.",
@@ -2149,22 +2619,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 7,
-      "financial_health": 6,
-      "risk_profile": 6
+      "financial_health": 5,
+      "risk_profile": 3
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 5,
     "bull_case": "Seagen ADCs become blockbusters, GLP-1 program succeeds, and mRNA platform delivers multiple new vaccines, driving revenue back above $70B with margin expansion.",
     "bear_case": "Pipeline disappoints, Seagen acquisition is written down, patent cliff revenue losses exceed replacements, and Pfizer is forced to cut the dividend.",
-    "analyst_verdict": "HOLD \u2014 Pfizer's deep pipeline and Seagen acquisition provide recovery optionality, but execution must be flawless to replace $50B+ in lost COVID revenue.",
-    "wacc": 0.085,
+    "analyst_verdict": "Pfizer's deep pipeline and Seagen acquisition provide recovery optionality, but execution must be flawless to replace $50B+ in lost COVID revenue.",
+    "wacc": 0.0608,
     "growth_rate": 0.025,
-    "fcf_base": 9000,
+    "fcf_base": 9075.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.15,
       "supply_chain": -0.25
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.0x",
+        "current ratio 1.42",
+        "FCF margin 14%",
+        "ROE 4%",
+        "net margin 6%"
+      ],
+      "risk_profile": [
+        "beta 0.31",
+        "debt / equity 0.71",
+        "net debt / EBITDA 2.0x",
+        "net margin 6%",
+        "FCF margin 14%"
+      ]
+    },
+    "near_growth": -0.004,
+    "net_debt_m": 49129.00096,
+    "shares_m": 5699.853733,
+    "currency": "USD"
   },
   "LLY": {
     "company_name": "Eli Lilly and Company",
@@ -2227,22 +2717,42 @@
     "competitive_scores": {
       "innovation": 10,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 5
+      "financial_health": 7,
+      "risk_profile": 3
     },
     "management_tone": "Highly Optimistic",
     "management_tone_score": 10,
     "bull_case": "GLP-1 market reaches $150B+ by 2030, Lilly maintains 40%+ share through manufacturing scale and superior efficacy, and Alzheimer's drugs add $10B+ in incremental revenue.",
     "bear_case": "GLP-1 competition compresses pricing, oral formulations cannibalize higher-margin injectables, safety concerns emerge from long-term use studies, and the premium multiple de-rates sharply.",
-    "analyst_verdict": "BUY \u2014 Eli Lilly is building a generational franchise in obesity treatment with the most advanced GLP-1 pipeline, though investors must accept premium valuation risk.",
-    "wacc": 0.09,
-    "growth_rate": 0.06,
-    "fcf_base": 8000,
+    "analyst_verdict": "Eli Lilly is building a generational franchise in obesity treatment with the most advanced GLP-1 pipeline, though investors must accept premium valuation risk.",
+    "wacc": 0.0666,
+    "growth_rate": 0.025,
+    "fcf_base": 5964.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.35
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.0x",
+        "current ratio 1.39",
+        "FCF margin 7%",
+        "ROE 86%",
+        "net margin 32%"
+      ],
+      "risk_profile": [
+        "beta 0.40",
+        "debt / equity 1.23",
+        "net debt / EBITDA 1.0x",
+        "net margin 32%",
+        "FCF margin 7%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 44617.998336,
+    "shares_m": 890.745031,
+    "currency": "USD"
   },
   "KO": {
     "company_name": "The Coca-Cola Company",
@@ -2305,22 +2815,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 10,
-      "financial_health": 9,
-      "risk_profile": 2
+      "financial_health": 7,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Zero Sugar drives developed market volume re-acceleration, emerging markets deliver 7%+ organic growth, and pricing power sustains margin expansion through inflationary periods.",
     "bear_case": "Sugar taxes spread globally and compress volumes, private label gains share in a recessionary environment, and FX headwinds offset organic growth for multiple years.",
-    "analyst_verdict": "BUY \u2014 Coca-Cola's unmatched global distribution, pricing power, and 60+ year dividend growth streak make it a core defensive holding for income-oriented portfolios.",
-    "wacc": 0.07,
+    "analyst_verdict": "Coca-Cola's unmatched global distribution, pricing power, and 60+ year dividend growth streak make it a core defensive holding for income-oriented portfolios.",
+    "wacc": 0.0654,
     "growth_rate": 0.025,
-    "fcf_base": 10000,
+    "fcf_base": 5296.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.5x",
+        "current ratio 1.38",
+        "FCF margin 10%",
+        "ROE 41%",
+        "net margin 29%"
+      ],
+      "risk_profile": [
+        "beta 0.26",
+        "debt / equity 1.07",
+        "net debt / EBITDA 1.5x",
+        "net margin 29%",
+        "FCF margin 10%"
+      ]
+    },
+    "near_growth": 0.074,
+    "net_debt_m": 25882.99776,
+    "shares_m": 4301.902335,
+    "currency": "USD"
   },
   "WMT": {
     "company_name": "Walmart Inc.",
@@ -2383,22 +2913,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 10,
-      "financial_health": 8,
-      "risk_profile": 3
+      "financial_health": 4,
+      "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Advertising and marketplace transform Walmart's profit mix, e-commerce reaches profitability at scale, and grocery market share gains accelerate as consumers trade down.",
     "bear_case": "Grocery margin compression persists, Amazon captures online grocery share, and labor costs erode the benefits of automation and efficiency investments.",
-    "analyst_verdict": "BUY \u2014 Walmart's advertising and marketplace businesses are transforming the company from a low-margin retailer into a high-margin platform, and we are still in the early innings.",
-    "wacc": 0.075,
-    "growth_rate": 0.03,
-    "fcf_base": 16000,
+    "analyst_verdict": "Walmart's advertising and marketplace businesses are transforming the company from a low-margin retailer into a high-margin platform, and we are still in the early innings.",
+    "wacc": 0.0661,
+    "growth_rate": 0.025,
+    "fcf_base": 14923.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.2,
       "supply_chain": -0.25
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.5x",
+        "current ratio 0.81",
+        "FCF margin 2%",
+        "ROE 21%",
+        "net margin 3%"
+      ],
+      "risk_profile": [
+        "beta 0.51",
+        "debt / equity 0.77",
+        "net debt / EBITDA 1.5x",
+        "net margin 3%",
+        "FCF margin 2%"
+      ]
+    },
+    "near_growth": 0.052,
+    "net_debt_m": 69101.99808,
+    "shares_m": 7918.469898,
+    "currency": "USD"
   },
   "NKE": {
     "company_name": "NIKE, Inc.",
@@ -2462,21 +3012,41 @@
       "innovation": 7,
       "market_position": 9,
       "financial_health": 7,
-      "risk_profile": 5
+      "risk_profile": 4
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 5,
     "bull_case": "New CEO Elliott Hill successfully resets the innovation pipeline, wholesale re-engagement drives revenue recovery, and China consumer spending rebounds to pre-COVID levels.",
     "bear_case": "Brand relevance continues declining to younger consumers, competitors solidify market share gains, and margin pressure from promotions persists through the product reset period.",
-    "analyst_verdict": "HOLD \u2014 NIKE's brand equity and global scale provide a floor, but the innovation and distribution reset will take 12-18 months to fully manifest in financial results.",
-    "wacc": 0.085,
-    "growth_rate": 0.03,
-    "fcf_base": 5800,
+    "analyst_verdict": "NIKE's brand equity and global scale provide a floor, but the innovation and distribution reset will take 12-18 months to fully manifest in financial results.",
+    "wacc": 0.0856,
+    "growth_rate": 0.025,
+    "fcf_base": 2184.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.25,
       "supply_chain": -0.3
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.6x",
+        "current ratio 2.21",
+        "FCF margin 5%",
+        "ROE 19%",
+        "net margin 6%"
+      ],
+      "risk_profile": [
+        "beta 1.03",
+        "debt / equity 0.64",
+        "net debt / EBITDA 0.6x",
+        "net margin 6%",
+        "FCF margin 5%"
+      ]
+    },
+    "near_growth": -0.05,
+    "net_debt_m": 2801.000448,
+    "shares_m": 1203.921077,
+    "currency": "USD"
   },
   "MCD": {
     "company_name": "McDonald's Corporation",
@@ -2538,22 +3108,41 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 10,
-      "financial_health": 9,
-      "risk_profile": 3
+      "financial_health": 7,
+      "risk_profile": 4
     },
     "management_tone": "Neutral",
     "management_tone_score": 6,
     "bull_case": "Value repositioning drives traffic recovery, digital loyalty increases visit frequency by 15%+, and international expansion in emerging markets sustains mid-single-digit system-wide sales growth.",
     "bear_case": "Affordability crisis accelerates as consumers trade down to grocery, GLP-1 adoption structurally reduces fast food demand, and franchisee profitability deterioration limits new unit growth.",
-    "analyst_verdict": "HOLD \u2014 McDonald's franchise model provides defensive earnings quality, but the value perception challenge and potential GLP-1 demand impact warrant monitoring before adding exposure.",
-    "wacc": 0.075,
+    "analyst_verdict": "McDonald's franchise model provides defensive earnings quality, but the value perception challenge and potential GLP-1 demand impact warrant monitoring before adding exposure.",
+    "wacc": 0.0628,
     "growth_rate": 0.025,
-    "fcf_base": 8000,
+    "fcf_base": 7186.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.15,
       "supply_chain": -0.1
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 3.5x",
+        "current ratio 1.23",
+        "FCF margin 26%",
+        "net margin 32%"
+      ],
+      "risk_profile": [
+        "beta 0.40",
+        "negative equity",
+        "net debt / EBITDA 3.5x",
+        "net margin 32%",
+        "FCF margin 26%"
+      ]
+    },
+    "near_growth": 0.011,
+    "net_debt_m": 53349.999616,
+    "shares_m": 705.784744,
+    "currency": "USD"
   },
   "DIS": {
     "company_name": "The Walt Disney Company",
@@ -2616,22 +3205,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 7,
-      "risk_profile": 5
+      "financial_health": 4,
+      "risk_profile": 4
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 6,
     "bull_case": "ESPN standalone succeeds with 30M+ subscribers, streaming margins reach 15%+, and parks expansion drives double-digit experience revenue growth through 2030.",
     "bear_case": "ESPN standalone cannibilizes existing bundle economics, theatrical box office continues declining, and parks demand normalizes from post-pandemic highs, stalling growth.",
-    "analyst_verdict": "HOLD \u2014 Disney's IP portfolio is unmatched but the ESPN strategic pivot and streaming content cost discipline require successful execution to justify current valuation.",
-    "wacc": 0.085,
-    "growth_rate": 0.03,
-    "fcf_base": 8500,
+    "analyst_verdict": "Disney's IP portfolio is unmatched but the ESPN strategic pivot and streaming content cost discipline require successful execution to justify current valuation.",
+    "wacc": 0.0986,
+    "growth_rate": 0.025,
+    "fcf_base": 10572.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.8x",
+        "current ratio 0.74",
+        "FCF margin 10%",
+        "ROE 9%",
+        "net margin 10%"
+      ],
+      "risk_profile": [
+        "beta 1.35",
+        "debt / equity 0.40",
+        "net debt / EBITDA 1.8x",
+        "net margin 10%",
+        "FCF margin 10%"
+      ]
+    },
+    "near_growth": 0.155,
+    "net_debt_m": 41207.000064,
+    "shares_m": 1708.029668,
+    "currency": "USD"
   },
   "XOM": {
     "company_name": "Exxon Mobil Corporation",
@@ -2694,22 +3303,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 10,
-      "financial_health": 9,
-      "risk_profile": 5
+      "financial_health": 6,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Oil prices remain above $80, Pioneer synergies exceed $3B, and ExxonMobil's low-cost Permian and Guyana barrels generate $40B+ annual free cash flow through 2030.",
     "bear_case": "Oil prices fall below $60 on recession or OPEC+ discipline collapse, energy transition accelerates stranding upstream reserves, and climate lawsuits result in material financial liabilities.",
-    "analyst_verdict": "BUY \u2014 ExxonMobil's low-cost upstream portfolio, Pioneer synergies, and 5%+ shareholder yield make it the premier energy investment for a $70-90 oil price environment.",
-    "wacc": 0.09,
-    "growth_rate": 0.02,
-    "fcf_base": 36000,
+    "analyst_verdict": "ExxonMobil's low-cost upstream portfolio, Pioneer synergies, and 5%+ shareholder yield make it the premier energy investment for a $70-90 oil price environment.",
+    "wacc": 0.0664,
+    "growth_rate": 0.025,
+    "fcf_base": 23612.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": 0.15,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.3x",
+        "current ratio 1.19",
+        "FCF margin 6%",
+        "ROE 16%",
+        "net margin 10%"
+      ],
+      "risk_profile": [
+        "beta 0.19",
+        "debt / equity 0.13",
+        "net debt / EBITDA 0.3x",
+        "net margin 10%",
+        "FCF margin 6%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 22097.000448,
+    "shares_m": 4079.222444,
+    "currency": "USD"
   },
   "BA": {
     "company_name": "The Boeing Company",
@@ -2770,22 +3399,41 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 8,
-      "financial_health": 3,
-      "risk_profile": 9
+      "financial_health": 2,
+      "risk_profile": 8
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 3,
     "bull_case": "Quality crisis resolves, 737 MAX production ramps to 50/month by 2026, and the massive backlog converts into $15B+ annual free cash flow, de-levering the balance sheet.",
     "bear_case": "Quality issues persist triggering additional FAA restrictions, cash burn forces dilutive equity raise, 777X certification delays extend losses, and Airbus captures incremental market share.",
-    "analyst_verdict": "SELL \u2014 Boeing's operational crisis, negative FCF, and balance sheet stress create significant uncertainty despite the massive backlog, and recovery requires years of flawless execution.",
-    "wacc": 0.1,
-    "growth_rate": 0.02,
+    "analyst_verdict": "Boeing's operational crisis, negative FCF, and balance sheet stress create significant uncertainty despite the massive backlog, and recovery requires years of flawless execution.",
+    "wacc": 0.0906,
+    "growth_rate": 0.025,
     "fcf_base": -12000,
     "sensitivity": {
       "rates": -0.2,
       "inflation": -0.45,
       "supply_chain": -0.65
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 13.8x",
+        "current ratio 1.13",
+        "FCF margin -2%",
+        "net margin 8%"
+      ],
+      "risk_profile": [
+        "beta 1.31",
+        "debt / equity 7.39",
+        "net debt / EBITDA 13.8x",
+        "net margin 8%",
+        "FCF margin -2%"
+      ]
+    },
+    "near_growth": 0.039,
+    "net_debt_m": 27790.999552,
+    "shares_m": 792.44994,
+    "dcf_note": "Free cash flow was negative last fiscal year, so the DCF needs your own estimate of normal cash flow."
   },
   "CAT": {
     "company_name": "Caterpillar Inc.",
@@ -2847,22 +3495,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 10,
-      "financial_health": 9,
-      "risk_profile": 4
+      "financial_health": 6,
+      "risk_profile": 5
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "US infrastructure spending sustains multi-year equipment demand, services revenue reaches 50% of total improving margin durability, and autonomous mining expands TAM.",
     "bear_case": "Global recession triggers 20%+ equipment demand decline, China construction activity continues deteriorating, and electrification requires costly product line transitions.",
-    "analyst_verdict": "BUY \u2014 Caterpillar's pricing power, growing services mix, and US infrastructure tailwind support premium margins through the cycle with best-in-class capital returns.",
-    "wacc": 0.085,
+    "analyst_verdict": "Caterpillar's pricing power, growing services mix, and US infrastructure tailwind support premium margins through the cycle with best-in-class capital returns.",
+    "wacc": 0.1134,
     "growth_rate": 0.025,
-    "fcf_base": 11000,
+    "fcf_base": 7453.0,
     "sensitivity": {
       "rates": -0.15,
       "inflation": 0.05,
       "supply_chain": -0.3
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.2x",
+        "current ratio 1.42",
+        "FCF margin 10%",
+        "ROE 56%",
+        "net margin 15%"
+      ],
+      "risk_profile": [
+        "beta 1.65",
+        "debt / equity 2.10",
+        "net debt / EBITDA 2.2x",
+        "net margin 15%",
+        "FCF margin 10%"
+      ]
+    },
+    "near_growth": 0.173,
+    "net_debt_m": 38098.998272,
+    "shares_m": 457.594174,
+    "currency": "USD"
   },
   "PG": {
     "company_name": "Procter & Gamble Company",
@@ -2925,22 +3593,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 10,
-      "financial_health": 9,
+      "financial_health": 7,
       "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Innovation-driven market share gains accelerate volume growth to 3%+, emerging market currency headwinds reverse, and margin expansion from productivity savings drives EPS above $8.",
     "bear_case": "Private label gains share in a recessionary environment, commodity costs re-accelerate, and emerging market currency crises offset pricing gains in key growth regions.",
-    "analyst_verdict": "BUY \u2014 P&G's unmatched brand portfolio, pricing power, and 68-year dividend growth streak make it the quintessential defensive compounder for uncertain market environments.",
-    "wacc": 0.07,
+    "analyst_verdict": "P&G's unmatched brand portfolio, pricing power, and 68-year dividend growth streak make it the quintessential defensive compounder for uncertain market environments.",
+    "wacc": 0.0656,
     "growth_rate": 0.025,
-    "fcf_base": 15000,
+    "fcf_base": 15147.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.9x",
+        "current ratio 0.72",
+        "FCF margin 17%",
+        "ROE 30%",
+        "net margin 18%"
+      ],
+      "risk_profile": [
+        "beta 0.33",
+        "debt / equity 0.70",
+        "net debt / EBITDA 0.9x",
+        "net margin 18%",
+        "FCF margin 17%"
+      ]
+    },
+    "near_growth": 0.04,
+    "net_debt_m": 23560.000512,
+    "shares_m": 2317.783143,
+    "currency": "USD"
   },
   "BABA": {
     "company_name": "Alibaba Group Holding Limited",
@@ -3004,22 +3692,41 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 8,
-      "financial_health": 7,
-      "risk_profile": 7
+      "financial_health": 5,
+      "risk_profile": 3
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 5,
     "bull_case": "China stimulus re-accelerates consumer spending, Cloud AI revenue compounds at 50%+, international expansion reaches profitability, and share buybacks drive 15%+ EPS growth despite muted revenue growth.",
     "bear_case": "Regulatory crackdown intensifies, US-China tensions lead to forced delisting, Temu and Douyin capture incremental domestic market share, and cloud margins compress under AI infrastructure investment.",
-    "analyst_verdict": "BUY \u2014 Alibaba trades at a deep discount to intrinsic value with 9x forward earnings, $22B FCF, and aggressive buybacks, though geopolitical risk limits re-rating potential for Western investors.",
-    "wacc": 0.12,
-    "growth_rate": 0.04,
+    "analyst_verdict": "Alibaba trades at a deep discount to intrinsic value with 9x forward earnings, $22B FCF, and aggressive buybacks, though geopolitical risk limits re-rating potential for Western investors.",
+    "wacc": 0.06,
+    "growth_rate": 0.02,
     "fcf_base": 22000,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.3
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -1.2x",
+        "current ratio 1.50",
+        "FCF margin -5%",
+        "ROE 10%",
+        "net margin 11%"
+      ],
+      "risk_profile": [
+        "beta 0.43",
+        "debt / equity 0.22",
+        "net debt / EBITDA -1.2x",
+        "net margin 11%",
+        "FCF margin -5%"
+      ]
+    },
+    "near_growth": 0.096,
+    "net_debt_m": -160032.014336,
+    "dcf_note": "Free cash flow was negative last fiscal year, so the DCF needs your own estimate of normal cash flow."
   },
   "TSM": {
     "company_name": "Taiwan Semiconductor Manufacturing Company",
@@ -3083,21 +3790,40 @@
       "innovation": 10,
       "market_position": 10,
       "financial_health": 10,
-      "risk_profile": 6
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "AI chip demand sustains 20%+ revenue growth through 2027, 2nm technology extends the competitive moat, and geographic diversification reduces geopolitical discount without materially compressing margins.",
     "bear_case": "Cross-strait military conflict disrupts global chip supply, overseas fabs operate at uneconomic costs, and advanced packaging capacity additions from competitors reduce TSMC's pricing leverage.",
-    "analyst_verdict": "BUY \u2014 TSMC is the most critical technology company in the world with an unassailable process technology moat, though investors must price in the tail risk of a Taiwan contingency.",
-    "wacc": 0.09,
-    "growth_rate": 0.045,
-    "fcf_base": 28000,
+    "analyst_verdict": "TSMC is the most critical technology company in the world with an unassailable process technology moat, though investors must price in the tail risk of a Taiwan contingency.",
+    "wacc": 0.06,
+    "growth_rate": 0.015,
+    "fcf_base": 992378.4,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.15,
       "supply_chain": -0.6
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -0.8x",
+        "current ratio 2.58",
+        "FCF margin 20%",
+        "ROE 42%",
+        "net margin 51%"
+      ],
+      "risk_profile": [
+        "beta 1.24",
+        "debt / equity 0.15",
+        "net debt / EBITDA -0.8x",
+        "net margin 51%",
+        "FCF margin 20%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": -2947226.468352,
+    "currency": "TWD"
   },
   "COST": {
     "company_name": "Costco Wholesale Corporation",
@@ -3160,22 +3886,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 2
+      "financial_health": 5,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Membership fee increase adds $700M+ in near-pure-profit revenue, international expansion sustains 4%+ comp growth, and Kirkland Signature captures additional private label share.",
     "bear_case": "Consumer trade-down to dollar stores in a recession, e-commerce competition erodes warehouse traffic, and food deflation compresses same-store sales growth.",
-    "analyst_verdict": "BUY \u2014 Costco's membership model, 93% renewal rate, and relentless value proposition create one of the most durable competitive advantages in retail.",
-    "wacc": 0.07,
-    "growth_rate": 0.03,
-    "fcf_base": 7000,
+    "analyst_verdict": "Costco's membership model, 93% renewal rate, and relentless value proposition create one of the most durable competitive advantages in retail.",
+    "wacc": 0.083,
+    "growth_rate": 0.025,
+    "fcf_base": 9382.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA -1.0x",
+        "current ratio 0.83",
+        "FCF margin 3%",
+        "ROE 36%",
+        "net margin 3%"
+      ],
+      "risk_profile": [
+        "beta 0.82",
+        "debt / equity 0.36",
+        "net debt / EBITDA -1.0x",
+        "net margin 3%",
+        "FCF margin 3%"
+      ]
+    },
+    "near_growth": 0.126,
+    "net_debt_m": -14696.998912,
+    "shares_m": 443.773236,
+    "currency": "USD"
   },
   "SBUX": {
     "company_name": "Starbucks Corporation",
@@ -3238,22 +3984,41 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 8,
-      "financial_health": 7,
-      "risk_profile": 5
+      "financial_health": 3,
+      "risk_profile": 6
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 5,
     "bull_case": "Brian Niccol's turnaround restores US traffic growth, China stabilizes with localized strategy, and premium positioning is preserved while adding value-tier options.",
     "bear_case": "Value perception worsens driving sustained traffic declines, China market share continues eroding to Luckin, and unionization pressures escalate across company-operated stores.",
-    "analyst_verdict": "HOLD \u2014 Starbucks' global brand and loyalty ecosystem provide a strong foundation, but the turnaround under new leadership needs 2-3 quarters to demonstrate results.",
-    "wacc": 0.085,
-    "growth_rate": 0.03,
-    "fcf_base": 4000,
+    "analyst_verdict": "Starbucks' global brand and loyalty ecosystem provide a strong foundation, but the turnaround under new leadership needs 2-3 quarters to demonstrate results.",
+    "wacc": 0.0843,
+    "growth_rate": 0.025,
+    "fcf_base": 3724.8,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 3.2x",
+        "current ratio 0.76",
+        "FCF margin 10%",
+        "net margin 7%"
+      ],
+      "risk_profile": [
+        "beta 0.98",
+        "negative equity",
+        "net debt / EBITDA 3.2x",
+        "net margin 7%",
+        "FCF margin 10%"
+      ]
+    },
+    "near_growth": -0.045,
+    "net_debt_m": 18571.799808,
+    "shares_m": 1140.1,
+    "currency": "USD"
   },
   "PEP": {
     "company_name": "PepsiCo, Inc.",
@@ -3316,22 +4081,42 @@
     "competitive_scores": {
       "innovation": 7,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 3
+      "financial_health": 5,
+      "risk_profile": 5
     },
     "management_tone": "Neutral",
     "management_tone_score": 6,
     "bull_case": "Volume recovery drives 4%+ organic growth, international markets accelerate, and better-for-you portfolio captures health-conscious consumers migrating from traditional snacks.",
     "bear_case": "GLP-1 adoption structurally reduces snack consumption, private label gains share in a recessionary environment, and international currency headwinds offset organic growth.",
-    "analyst_verdict": "BUY \u2014 PepsiCo's diversified snack+beverage portfolio, pricing power, and 52-year dividend streak provide defensive growth characteristics with international upside.",
-    "wacc": 0.075,
+    "analyst_verdict": "PepsiCo's diversified snack+beverage portfolio, pricing power, and 52-year dividend streak provide defensive growth characteristics with international upside.",
+    "wacc": 0.0628,
     "growth_rate": 0.025,
-    "fcf_base": 8000,
+    "fcf_base": 7672.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.1x",
+        "current ratio 0.94",
+        "FCF margin 8%",
+        "ROE 52%",
+        "net margin 11%"
+      ],
+      "risk_profile": [
+        "beta 0.30",
+        "debt / equity 2.31",
+        "net debt / EBITDA 2.1x",
+        "net margin 11%",
+        "FCF margin 8%"
+      ]
+    },
+    "near_growth": 0.056,
+    "net_debt_m": 40718.001152,
+    "shares_m": 1362.741092,
+    "currency": "USD"
   },
   "MRK": {
     "company_name": "Merck & Co., Inc.",
@@ -3394,22 +4179,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 9,
-      "financial_health": 8,
-      "risk_profile": 6
+      "financial_health": 5,
+      "risk_profile": 3
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 7,
     "bull_case": "SubQ Keytruda extends franchise by 3+ years, ADC pipeline delivers 5+ blockbusters, and Prometheus TL1A becomes a $10B+ inflammatory disease franchise.",
     "bear_case": "Keytruda biosimilar erosion exceeds 50% by 2030, pipeline assets fail in late-stage trials, and China vaccine recovery stalls, leaving a massive revenue gap.",
-    "analyst_verdict": "BUY \u2014 Merck's deep oncology pipeline and strategic M&A provide a credible path to replacing Keytruda revenue, though the 2028 cliff creates binary risk that warrants monitoring.",
-    "wacc": 0.085,
-    "growth_rate": 0.03,
-    "fcf_base": 14000,
+    "analyst_verdict": "Merck's deep oncology pipeline and strategic M&A provide a credible path to replacing Keytruda revenue, though the 2028 cliff creates binary risk that warrants monitoring.",
+    "wacc": 0.0644,
+    "growth_rate": 0.025,
+    "fcf_base": 12360.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.5x",
+        "current ratio 1.35",
+        "FCF margin 18%",
+        "ROE 5%",
+        "net margin 4%"
+      ],
+      "risk_profile": [
+        "beta 0.14",
+        "debt / equity 1.20",
+        "net debt / EBITDA 1.5x",
+        "net margin 4%",
+        "FCF margin 18%"
+      ]
+    },
+    "near_growth": 0.047,
+    "net_debt_m": 44252.99968,
+    "shares_m": 2465.245688,
+    "currency": "USD"
   },
   "CVX": {
     "company_name": "Chevron Corporation",
@@ -3472,22 +4277,42 @@
     "competitive_scores": {
       "innovation": 6,
       "market_position": 9,
-      "financial_health": 9,
-      "risk_profile": 5
+      "financial_health": 6,
+      "risk_profile": 2
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Hess deal closes successfully adding 30+ years of Guyana growth, oil stays above $80, and Chevron generates $30B+ annual FCF enabling 8%+ total shareholder yield.",
     "bear_case": "Hess arbitration blocks the acquisition, oil prices fall below $60 on demand destruction, and accelerated energy transition reduces long-term oil demand outlook.",
-    "analyst_verdict": "BUY \u2014 Chevron's low-cost upstream portfolio, strong balance sheet, and 37-year dividend increase streak make it the premium integrated energy investment.",
-    "wacc": 0.085,
-    "growth_rate": 0.02,
-    "fcf_base": 23000,
+    "analyst_verdict": "Chevron's low-cost upstream portfolio, strong balance sheet, and 37-year dividend increase streak make it the premium integrated energy investment.",
+    "wacc": 0.0658,
+    "growth_rate": 0.025,
+    "fcf_base": 16592.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": 0.1,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.4x",
+        "current ratio 1.34",
+        "FCF margin 7%",
+        "ROE 14%",
+        "net margin 12%"
+      ],
+      "risk_profile": [
+        "beta 0.49",
+        "debt / equity 0.17",
+        "net debt / EBITDA 0.4x",
+        "net margin 12%",
+        "FCF margin 7%"
+      ]
+    },
+    "near_growth": 0.2,
+    "net_debt_m": 20729.99936,
+    "shares_m": 1951.253686,
+    "currency": "USD"
   },
   "GE": {
     "company_name": "GE Aerospace",
@@ -3550,22 +4375,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 10,
-      "financial_health": 8,
-      "risk_profile": 4
+      "financial_health": 7,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "LEAP durability issues are resolved, aftermarket revenue compounds at 15%+ annually, and GE captures 60%+ share of next-gen narrowbody engine selection with RISE technology.",
     "bear_case": "Supply chain delays persist, LEAP warranty costs escalate, and Boeing's ongoing production crisis limits new engine orders, slowing revenue growth momentum.",
-    "analyst_verdict": "BUY \u2014 GE Aerospace's duopoly position, massive installed base of 44,000+ engines, and 70%+ margin aftermarket business create a rare high-quality industrial compounder.",
-    "wacc": 0.085,
-    "growth_rate": 0.035,
-    "fcf_base": 6100,
+    "analyst_verdict": "GE Aerospace's duopoly position, massive installed base of 44,000+ engines, and 70%+ margin aftermarket business create a rare high-quality industrial compounder.",
+    "wacc": 0.1071,
+    "growth_rate": 0.025,
+    "fcf_base": 7264.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.2,
       "supply_chain": -0.35
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.9x",
+        "current ratio 0.98",
+        "FCF margin 14%",
+        "ROE 50%",
+        "net margin 17%"
+      ],
+      "risk_profile": [
+        "beta 1.36",
+        "debt / equity 1.16",
+        "net debt / EBITDA 0.9x",
+        "net margin 17%",
+        "FCF margin 14%"
+      ]
+    },
+    "near_growth": 0.159,
+    "net_debt_m": 10785.998848,
+    "shares_m": 1033.351921,
+    "currency": "USD"
   },
   "LMT": {
     "company_name": "Lockheed Martin Corporation",
@@ -3627,22 +4472,42 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 10,
-      "financial_health": 8,
-      "risk_profile": 3
+      "financial_health": 6,
+      "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "Global defense spending increases 5%+ annually driven by NATO rearmament and Indo-Pacific competition, F-35 sustains multi-decade production, and hypersonics open a $20B+ addressable market.",
     "bear_case": "Pentagon budget cuts reduce procurement spending, F-35 sustainment costs trigger program restructuring, and international F-35 sales slow due to geopolitical considerations.",
-    "analyst_verdict": "BUY \u2014 Lockheed Martin's $165B backlog, critical national security franchises, and consistent capital returns make it a core defense holding in an era of rising global security threats.",
-    "wacc": 0.08,
+    "analyst_verdict": "Lockheed Martin's $165B backlog, critical national security franchises, and consistent capital returns make it a core defense holding in an era of rising global security threats.",
+    "wacc": 0.0647,
     "growth_rate": 0.025,
-    "fcf_base": 6800,
+    "fcf_base": 6908.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.15,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 1.5x",
+        "current ratio 1.26",
+        "FCF margin 9%",
+        "ROE 80%",
+        "net margin 8%"
+      ],
+      "risk_profile": [
+        "beta 0.10",
+        "debt / equity 2.04",
+        "net debt / EBITDA 1.5x",
+        "net margin 8%",
+        "FCF margin 9%"
+      ]
+    },
+    "near_growth": 0.113,
+    "net_debt_m": 14537.999872,
+    "shares_m": 231.00464,
+    "currency": "USD"
   },
   "ABBV": {
     "company_name": "AbbVie Inc.",
@@ -3705,22 +4570,41 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 8,
-      "financial_health": 8,
+      "financial_health": 6,
       "risk_profile": 4
     },
     "management_tone": "Optimistic",
     "management_tone_score": 8,
     "bull_case": "Skyrizi/Rinvoq reach $27B combined peak sales by 2027, neuroscience pipeline delivers 2+ blockbusters, and Humira erosion bottoms out, driving revenue re-acceleration to 8%+ growth.",
     "bear_case": "Skyrizi/Rinvoq face unexpected competition from new immunology entrants, Humira erosion accelerates beyond forecasts, and aesthetics demand weakens from GLP-1 cannibalization.",
-    "analyst_verdict": "BUY \u2014 AbbVie has successfully navigated the Humira cliff with Skyrizi/Rinvoq stepping up as worthy successors, and the 3.8% dividend yield provides income support during the transition.",
-    "wacc": 0.08,
-    "growth_rate": 0.035,
-    "fcf_base": 22000,
+    "analyst_verdict": "AbbVie has successfully navigated the Humira cliff with Skyrizi/Rinvoq stepping up as worthy successors, and the 3.8% dividend yield provides income support during the transition.",
+    "wacc": 0.0644,
+    "growth_rate": 0.025,
+    "fcf_base": 17816.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.15
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.2x",
+        "current ratio 0.87",
+        "FCF margin 27%",
+        "net margin 16%"
+      ],
+      "risk_profile": [
+        "beta 0.20",
+        "negative equity",
+        "net debt / EBITDA 2.2x",
+        "net margin 16%",
+        "FCF margin 27%"
+      ]
+    },
+    "near_growth": 0.103,
+    "net_debt_m": 70543.003648,
+    "shares_m": 1767.616306,
+    "currency": "USD"
   },
   "SONY": {
     "company_name": "Sony Group Corporation",
@@ -3784,22 +4668,41 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 8,
-      "financial_health": 8,
-      "risk_profile": 4
+      "financial_health": 5,
+      "risk_profile": 3
     },
     "management_tone": "Optimistic",
     "management_tone_score": 7,
     "bull_case": "PlayStation sustains 15%+ software attach rates, music streaming royalties compound at 12%, and automotive image sensors create a $5B+ revenue stream by 2030.",
     "bear_case": "PS5 live service games underperform, Apple diversifies image sensor suppliers, and anime/music acquisition spending fails to deliver acceptable returns on invested capital.",
-    "analyst_verdict": "BUY \u2014 Sony's unique position spanning gaming, music, film, and semiconductors creates a diversified entertainment-technology platform with multiple secular growth drivers.",
-    "wacc": 0.08,
-    "growth_rate": 0.035,
-    "fcf_base": 6500,
+    "analyst_verdict": "Sony's unique position spanning gaming, music, film, and semiconductors creates a diversified entertainment-technology platform with multiple secular growth drivers.",
+    "wacc": 0.06,
+    "growth_rate": 0.01,
+    "fcf_base": 1487936.0,
     "sensitivity": {
       "rates": -0.1,
       "inflation": -0.15,
       "supply_chain": -0.25
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 0.0x",
+        "current ratio 1.25",
+        "FCF margin 11%",
+        "ROE 15%",
+        "net margin -1%"
+      ],
+      "risk_profile": [
+        "beta 0.79",
+        "debt / equity 0.23",
+        "net debt / EBITDA 0.0x",
+        "net margin -1%",
+        "FCF margin 11%"
+      ]
+    },
+    "near_growth": 0.103,
+    "net_debt_m": 77515.9808,
+    "currency": "JPY"
   },
   "TMO": {
     "company_name": "Thermo Fisher Scientific Inc.",
@@ -3861,21 +4764,41 @@
     "competitive_scores": {
       "innovation": 8,
       "market_position": 10,
-      "financial_health": 9,
+      "financial_health": 6,
       "risk_profile": 3
     },
     "management_tone": "Cautiously Optimistic",
     "management_tone_score": 7,
     "bull_case": "Biotech funding recovers driving instrument demand, pharma outsourcing accelerates to CDMOs, and cell/gene therapy tools create a $5B+ high-growth market for Thermo Fisher.",
     "bear_case": "Biotech funding remains depressed, China market deterioration worsens, and large-cap pharma brings drug manufacturing in-house, reducing CDMO growth.",
-    "analyst_verdict": "BUY \u2014 Thermo Fisher's mission-critical position in life sciences, 80% recurring revenue mix, and consistent M&A execution make it a core healthcare compounder.",
-    "wacc": 0.08,
-    "growth_rate": 0.035,
-    "fcf_base": 7200,
+    "analyst_verdict": "Thermo Fisher's mission-critical position in life sciences, 80% recurring revenue mix, and consistent M&A execution make it a core healthcare compounder.",
+    "wacc": 0.0792,
+    "growth_rate": 0.025,
+    "fcf_base": 6293.0,
     "sensitivity": {
       "rates": -0.05,
       "inflation": -0.1,
       "supply_chain": -0.2
-    }
+    },
+    "score_basis": {
+      "financial_health": [
+        "net debt / EBITDA 2.9x",
+        "current ratio 1.81",
+        "FCF margin 13%",
+        "ROE 13%",
+        "net margin 15%"
+      ],
+      "risk_profile": [
+        "beta 0.84",
+        "debt / equity 0.75",
+        "net debt / EBITDA 2.9x",
+        "net margin 15%",
+        "FCF margin 13%"
+      ]
+    },
+    "near_growth": 0.091,
+    "net_debt_m": 35309.001216,
+    "shares_m": 370.515868,
+    "currency": "USD"
   }
 }

@@ -27,11 +27,11 @@
 
 The **Nexus Equity Terminal** combines LLM-generated equity research, deterministic valuation, and statistically validated price forecasting in one Streamlit app:
 
-- 🧠 **LLaMA 3.1 analyst briefs:** live Yahoo Finance fundamentals are turned into a structured research brief (business model, risks, bull/bear case, competitive scores, DCF seeds) by `Llama-3.1-8B-Instruct`, validated against a strict Pydantic schema.
+- 🧠 **AI analyst briefs:** live Yahoo Finance fundamentals are turned into a structured research brief (business model, risks, bull/bear case, competitive scores, DCF seeds) by an open LLM (Groq, with Hugging Face as fallback), validated against a strict Pydantic schema. Financial health and risk scores and the DCF inputs are computed from reported financials, not guessed by the model, and every computed score shows its inputs.
 - 🇮🇳 **India markets desk:** NIFTY 50, SENSEX, NIFTY Bank, USD/INR, and gold (₹/10 g) and silver (₹/kg) forecasts. NSE/BSE stocks get Indian drivers (NIFTY, India VIX, USD/INR), ₹ pricing with lakh/crore formatting, and INR-denominated DCFs.
 - 🥇 **Gold & silver forecasting desk:** probabilistic 1-day to 1-month forecasts for COMEX gold and silver with calibrated 50/80/90% ranges and P(higher), using the US dollar index, 10Y yield, VIX, S&P 500 and the gold/silver ratio as drivers.
 - 📈 **Backtest-gated forecasts for any ticker:** every forecast comes with a walk-forward backtest against random-walk baselines. The model is only used when it beats them with statistical significance in two separate test windows; otherwise the terminal says so and shows a calibrated baseline range.
-- 💵 **DCF modeller:** 3–10 year projections, terminal value, a 1,000-trial Monte Carlo over WACC and growth, and a WACC × growth sensitivity matrix.
+- 💵 **DCF modeller:** two-stage projections seeded from reported free cash flow and a CAPM cost of capital, a value per share compared with the market price, terminal value, a 1,000-trial Monte Carlo over WACC and growth, and a WACC × growth sensitivity matrix.
 - 🧪 **Private pilot mode:** personal access codes, a live forecast track record (recorded before the outcome, scored after), in-app feedback and a system-status panel. Data goes to a private repository. See the [Pilot Guide](docs/PILOT.md).
 - ⏱️ **Fast research loop:** a full company brief with valuation seeds is generated in under a minute; a 50-company demo dataset loads instantly without an API key.
 
@@ -112,11 +112,12 @@ flowchart TD
 - **Calibrated ranges:** split-conformal intervals from ~6 years of past out-of-sample errors scaled by current EWMA volatility; realised coverage is reported next to every forecast.
 
 ### 2. LLaMA 3.1 research briefs
-- Live quote, fundamentals and 1-year price performance are assembled into a prompt for `meta-llama/Llama-3.1-8B-Instruct` (Hugging Face Inference, Novita provider).
+- Live quote, fundamentals and 1-year price performance plus reported fundamentals are assembled into a prompt for an open LLM (Groq first, Hugging Face Inference as fallback; see `llm.py`).
 - Output is parsed and validated against an `AnalystBrief` Pydantic model with retries; results persist to SQLite.
 
 ### 3. DCF valuation & Monte Carlo
-- Editable WACC, terminal growth, base FCF and projection length (3–10 years), seeded from the LLM brief.
+- Editable WACC, near-term and terminal growth, base FCF and projection length (3–15 years), seeded from reported financials.
+- Converts enterprise value to a value per share and shows how far it sits from the market price.
 - 1,000-trial Monte Carlo over WACC and growth, plus a 5×5 WACC × growth sensitivity table.
 
 ### 4. Cross-company comparison
@@ -143,6 +144,7 @@ flowchart TD
 eq-analytics-terminal/
 ├── app.py                          # Streamlit application (7 tabs)
 ├── formatting.py                   # Currency formatting (₹ lakh/crore grouping)
+├── fundamentals.py                 # Reported fundamentals, computed scores, DCF maths
 ├── forecasting/                    # Validated forecasting engine (no Streamlit dependency)
 │   ├── assets.py                   #   Gold/silver, Indian and equity specs, macro drivers
 │   ├── data.py                     #   Yahoo Finance download & cleaning

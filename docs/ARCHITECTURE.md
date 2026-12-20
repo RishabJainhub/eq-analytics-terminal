@@ -14,7 +14,7 @@ The Nexus Equity Terminal is a Streamlit application (`app.py`) backed by a stan
 3. **LLM brief:** `llm.generate` tries Groq first (`DEFAULT_GROQ_MODELS`, override with `NEXUS_GROQ_MODELS`), then Hugging Face Inference Providers with provider `auto` (`DEFAULT_HF_MODELS`, override with `NEXUS_LLM_MODELS`), moving to the next model when one is unavailable. The JSON reply is validated into the `AnalystBrief` Pydantic model and persisted in SQLite (`nexus_v2.db`).
 4. **Forecasting (`forecasting/`):** see below.
 5. **Pilot (`pilot/`):** access-code gate (`auth.py`), a store that writes to a private GitHub repository or local files (`store.py`), and the forecast ledger and its scoring (`ledger.py`). `scripts/daily_run.py` runs from GitHub Actions on weekdays. See [PILOT.md](PILOT.md).
-6. **Valuation:** DCF, Monte Carlo and sensitivity table in `app.py`, seeded by the brief's FCF, WACC and growth.
+6. **Valuation:** DCF maths in `fundamentals.py`; the Monte Carlo and sensitivity table in `app.py`. Seeded from reported FCF, a CAPM WACC and revenue growth (`fundamentals.dcf_inputs`).
 
 ## 2. LLM pipeline
 

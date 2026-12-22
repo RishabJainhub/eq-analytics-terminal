@@ -121,6 +121,7 @@ def fetch_fundamentals(ticker: str) -> dict:
         "current_ratio": _num(info.get("currentRatio")),
         "book_value": _num(info.get("bookValue")),  # per share; negative means negative equity
         "beta": _num(info.get("beta")),
+        "trailing_pe": _num(info.get("trailingPE")),
         "rd_expense": rd,
     }
 

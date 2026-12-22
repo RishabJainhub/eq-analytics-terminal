@@ -14,6 +14,7 @@ from forecasting.outlook import build_outlook
 from forecasting.plots import backtest_chart, fan_chart, outlook_chart, ratio_chart
 import llm
 import fundamentals as fund
+import market_metrics
 from formatting import _indian_group, cur_sym, fmt_money_m, fmt_price
 from pilot import ui as pilot_ui
 
@@ -433,29 +434,78 @@ if os.environ.get('NEXUS_INSECURE_SSL') == '1':
 _YF_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def _get_yahoo_crumb():
-    """Fetch a valid Yahoo Finance cookie + crumb pair for API auth."""
+def _crumb_attempt(host):
+    """One cookie + crumb fetch. Raises on any failure (429, no cookie, bad body)."""
+    cookie = ""
+    req1 = urllib.request.Request("https://fc.yahoo.com", headers={'User-Agent': _YF_UA})
     try:
-        req1 = urllib.request.Request("https://fc.yahoo.com", headers={'User-Agent': _YF_UA})
-        cookie = ""
-        try:
-            with urllib.request.urlopen(req1, context=_YF_SSL_CTX, timeout=5): pass
-        except urllib.error.HTTPError as e:
-            sc = e.headers.get('Set-Cookie', '')
+        with urllib.request.urlopen(req1, context=_YF_SSL_CTX, timeout=5) as r:
+            sc = r.headers.get('Set-Cookie', '')
             if sc: cookie = sc.split(';')[0]
-        except Exception:
-            pass
-        if not cookie:
-            return None, None
-        req2 = urllib.request.Request(
-            "https://query1.finance.yahoo.com/v1/test/getcrumb",
-            headers={'User-Agent': _YF_UA, 'Cookie': cookie}
-        )
-        with urllib.request.urlopen(req2, context=_YF_SSL_CTX, timeout=5) as r:
-            return cookie, r.read().decode()
-    except Exception:
+    except urllib.error.HTTPError as e:  # fc.yahoo.com answers 404 but still sets the cookie
+        sc = e.headers.get('Set-Cookie', '')
+        if sc: cookie = sc.split(';')[0]
+    if not cookie:
+        raise RuntimeError("no Yahoo cookie")
+    req2 = urllib.request.Request(
+        f"https://{host}.finance.yahoo.com/v1/test/getcrumb",
+        headers={'User-Agent': _YF_UA, 'Cookie': cookie}
+    )
+    with urllib.request.urlopen(req2, context=_YF_SSL_CTX, timeout=5) as r:
+        crumb = r.read().decode().strip()
+    # A rate-limited reply can come back as text; a real crumb is one short token.
+    if not crumb or len(crumb) > 32 or ' ' in crumb or '<' in crumb:
+        raise RuntimeError(f"bad crumb reply: {crumb[:40]!r}")
+    return cookie, crumb
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cached_yahoo_crumb():
+    """Cookie + crumb, cached for an hour. Raises when every attempt fails, so a
+    failure (often a passing HTTP 429) is never cached for all users."""
+    last = None
+    for i, host in enumerate(("query1", "query2", "query1")):
+        try:
+            return _crumb_attempt(host)
+        except Exception as e:
+            last = e
+            time.sleep(0.4 * (i + 1))
+    raise RuntimeError(f"Yahoo crumb unavailable: {last}")
+
+
+_CRUMB_RETRY_AFTER = [0.0]  # after a failure, skip crumb attempts for a minute
+
+
+def _get_yahoo_crumb():
+    """Fetch a valid Yahoo Finance cookie + crumb pair for API auth, or (None, None)."""
+    if time.time() < _CRUMB_RETRY_AFTER[0]:
         return None, None
+    try:
+        return _cached_yahoo_crumb()
+    except Exception as e:
+        log.warning("%s", e)
+        _CRUMB_RETRY_AFTER[0] = time.time() + 60
+        return None, None
+
+
+def _yahoo_crumb_get(url_fmt):
+    """GET a crumb-authenticated Yahoo URL ('{crumb}' in url_fmt). On 401/403 the
+    cached crumb has gone stale: drop it and retry once with a fresh one."""
+    for attempt in range(2):
+        cookie, crumb = _get_yahoo_crumb()
+        if not cookie or not crumb:
+            return {}
+        url = url_fmt.format(crumb=urllib.parse.quote(crumb, safe=''))
+        req = urllib.request.Request(url, headers={'User-Agent': _YF_UA, 'Cookie': cookie})
+        try:
+            with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=10) as resp:
+                return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403) and attempt == 0:
+                _cached_yahoo_crumb.clear()
+                continue
+            raise
+    return {}
 
 def yahoo_api_request(url):
     """Make an authenticated request to any Yahoo Finance API endpoint."""
@@ -466,15 +516,16 @@ def yahoo_api_request(url):
     with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=10) as resp:
         return json.loads(resp.read().decode())
 
+def yahoo_get_json(url):
+    """GET a Yahoo endpoint that needs no crumb (chart, fundamentals-timeseries)."""
+    req = urllib.request.Request(url, headers={'User-Agent': _YF_UA, 'Accept': '*/*'})
+    with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=10) as resp:
+        return json.loads(resp.read().decode())
+
 def yahoo_quote(ticker):
     """Fetch full quote data for a ticker via v7/finance/quote with crumb auth."""
-    cookie, crumb = _get_yahoo_crumb()
-    if not cookie or not crumb:
-        return {}
-    url = f"https://query2.finance.yahoo.com/v7/finance/quote?symbols={ticker}&crumb={crumb}"
-    req = urllib.request.Request(url, headers={'User-Agent': _YF_UA, 'Cookie': cookie})
-    with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=10) as resp:
-        data = json.loads(resp.read().decode())
+    t = urllib.parse.quote(ticker)
+    data = _yahoo_crumb_get(f"https://query2.finance.yahoo.com/v7/finance/quote?symbols={t}&crumb={{crumb}}")
     results = data.get('quoteResponse', {}).get('result', [])
     return results[0] if results else {}
 
@@ -487,14 +538,10 @@ def yahoo_chart(ticker, range_str='1y', interval='1d'):
 
 def yahoo_modules(ticker, modules="defaultKeyStatistics"):
     """Fetch specialized module data (like Beta, EV/EBITDA) from v10 API."""
-    cookie, crumb = _get_yahoo_crumb()
-    if not cookie or not crumb:
-        return {}
-    url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{ticker}?modules={modules}&crumb={crumb}"
-    req = urllib.request.Request(url, headers={'User-Agent': _YF_UA, 'Cookie': cookie})
+    t = urllib.parse.quote(ticker)
     try:
-        with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
+        data = _yahoo_crumb_get(
+            f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{t}?modules={modules}&crumb={{crumb}}")
         result = data.get('quoteSummary', {}).get('result', [])
         return result[0] if result else {}
     except Exception:
@@ -732,8 +779,19 @@ def run_llm_live(ticker, prog):
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _cached_fundamentals(ticker):
+    f = fund.fetch_fundamentals(ticker)
+    if not f:
+        # Raise so an empty result (often a passing rate limit) is not cached for 6 hours.
+        raise RuntimeError(f"fundamentals unavailable for {ticker}")
+    return f
+
+
 def cached_fundamentals(ticker):
-    return fund.fetch_fundamentals(ticker)
+    try:
+        return _cached_fundamentals(ticker)
+    except Exception:
+        return {}
 
 
 def parse_brief(raw):
@@ -757,6 +815,21 @@ def build_sensitivity_table(fcf, wacc_base, g_base, years=5, g1=None):
         rows.append(row)
     df = pd.DataFrame(rows, index=[f"WACC={w:.1%}" for w in wacc_steps])
     return df
+
+@st.cache_data(ttl=900, show_spinner=False)
+def _cached_market_metrics(ticker, price, currency, want):
+    m = market_metrics.fetch_metrics(ticker, price, currency, yahoo_get_json, want=want)
+    if not m:
+        raise RuntimeError(f"no crumb-free metrics for {ticker}")  # don't cache a miss
+    return m
+
+
+def cached_market_metrics(ticker, price, currency, want):
+    try:
+        return _cached_market_metrics(ticker, price, currency, want)
+    except Exception:
+        return {}
+
 
 def fetch_live_data(ticker):
     """Fetch live market data for the dashboard metrics panel."""
@@ -796,80 +869,45 @@ def fetch_live_data(ticker):
         market_cap = info.get('marketCap')
         pe_ratio = info.get('trailingPE')
         
-        # Tertiary Fallback for missing metrics via Finviz (highly structured table)
-        if not market_cap or str(market_cap) == 'N/A' or not pe_ratio or str(pe_ratio) == 'N/A' or str(beta) == 'N/A' or str(ev_ebitda) == 'N/A':
-            try:
-                import gzip
-                url = f'https://finviz.com/quote.ashx?t={ticker}'
-                req = urllib.request.Request(url, headers={
-                    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                    'Accept-Language': 'en-US,en;q=0.5',
-                    'Accept-Encoding': 'gzip, deflate',
-                    'Connection': 'keep-alive'
-                })
-                with urllib.request.urlopen(req, context=_YF_SSL_CTX, timeout=5) as r:
-                    html = r.read()
-                    if r.info().get('Content-Encoding') == 'gzip':
-                        html = gzip.decompress(html)
-                    html = html.decode('utf-8', errors='ignore')
-                    
-                    if not market_cap or str(market_cap) == 'N/A':
-                        m = re.search(r'>Market Cap.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
-                        if m: market_cap = m.group(1)
-                        
-                    if not pe_ratio or str(pe_ratio) == 'N/A':
-                        m = re.search(r'>P/E.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
-                        if m: pe_ratio = m.group(1)
-                        
-                    if str(beta) == 'N/A':
-                        m = re.search(r'>Beta.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
-                        if m: beta = m.group(1)
-                        
-                    if str(ev_ebitda) == 'N/A':
-                        m = re.search(r'>EV/EBITDA.*?<td[^>]*><b[^>]*>([^<]+)<\/b>', html)
-                        if m: ev_ebitda = m.group(1)
-            except Exception as e:
-                log.warning("Finviz fallback failed for %s: %s", ticker, e)
-                pass
-        
-        # Quaternary Fallback: yfinance library (handles Yahoo auth automatically, works for ALL tickers)
-        if not market_cap or str(market_cap) == 'N/A' or not pe_ratio or str(pe_ratio) == 'N/A' or str(beta) == 'N/A' or str(ev_ebitda) == 'N/A':
-            try:
-                import yfinance as yf
-                yticker = yf.Ticker(ticker)
-                yinfo = yticker.info
-                if yinfo:
-                    if not market_cap or str(market_cap) == 'N/A':
-                        v = yinfo.get('marketCap')
-                        if v: market_cap = v
-                    if not pe_ratio or str(pe_ratio) == 'N/A':
-                        v = yinfo.get('trailingPE') or yinfo.get('forwardPE')
-                        if v: pe_ratio = v
-                    if str(beta) == 'N/A':
-                        v = yinfo.get('beta')
-                        if v: beta = v
-                    if str(ev_ebitda) == 'N/A':
-                        ev = yinfo.get('enterpriseValue')
-                        ebitda = yinfo.get('ebitda')
-                        if ev and ebitda and ebitda != 0:
-                            ev_ebitda = round(ev / ebitda, 2)
-                        else:
-                            v = yinfo.get('enterpriseToEbitda')
-                            if v: ev_ebitda = v
-            except Exception as e:
-                log.warning("yfinance fallback failed for %s: %s", ticker, e)
-                pass
-                
+        def _missing(v):
+            return v is None or v == '' or str(v) == 'N/A'
+
+        def _gaps():
+            return [k for k, v in (('market_cap', market_cap), ('pe_ratio', pe_ratio),
+                                   ('ev_ebitda', ev_ebitda), ('beta', beta)) if _missing(v)]
+
+        # Fallback 1: compute from reported financials and price history. These
+        # Yahoo endpoints need no crumb, so they still work when the crumb
+        # endpoint is rate-limited (HTTP 429) on a shared cloud IP.
+        if _gaps():
+            m = cached_market_metrics(ticker, info.get('regularMarketPrice'),
+                                      info.get('currency'), tuple(_gaps()))
+            if _missing(market_cap): market_cap = m.get('market_cap', market_cap)
+            if _missing(pe_ratio): pe_ratio = m.get('pe_ratio', pe_ratio)
+            if _missing(ev_ebitda): ev_ebitda = m.get('ev_ebitda', ev_ebitda)
+            if _missing(beta): beta = m.get('beta', beta)
+
+        # Fallback 2: yfinance (its own Yahoo session), shared with the scorecard
+        # and cached, so it costs no extra request when the scores already ran.
+        if _gaps():
+            f = cached_fundamentals(ticker)
+            if f:
+                if _missing(market_cap) and f.get('market_cap'): market_cap = f['market_cap']
+                if _missing(beta) and f.get('beta') is not None: beta = f['beta']
+                if _missing(ev_ebitda) and f.get('ebitda') and f.get('market_cap') and f['ebitda'] > 0:
+                    ev = f['market_cap'] + (f.get('total_debt') or 0) - (f.get('total_cash') or 0)
+                    if ev > 0: ev_ebitda = round(ev / f['ebitda'], 2)
+                if _missing(pe_ratio) and f.get('trailing_pe'): pe_ratio = f['trailing_pe']
+
         return {
             'price': info.get('regularMarketPrice', 'N/A'),
             'market_cap': market_cap or 'N/A',
             'pe_ratio': pe_ratio or 'N/A',
-            'ev_ebitda': ev_ebitda,
+            'ev_ebitda': 'N/A' if _missing(ev_ebitda) else ev_ebitda,
             'week52_high': info.get('fiftyTwoWeekHigh', 'N/A'),
             'week52_low': info.get('fiftyTwoWeekLow', 'N/A'),
             'dividend_yield': info.get('dividendYield', 'N/A'),
-            'beta': beta,
+            'beta': 'N/A' if _missing(beta) else beta,
             'currency': (info.get('currency') or 'USD').upper(),
         }
     except Exception:
